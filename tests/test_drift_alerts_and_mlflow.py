@@ -85,7 +85,7 @@ def test_model_drift_alert_triggers_rollback_and_killswitch_recovery(tmp_path: P
 
 def test_mlflow_tracked_lora_smoke_when_installed(tmp_path: Path) -> None:
     mlflow = pytest.importorskip("mlflow")
-    mlflow.set_tracking_uri(f"file:{tmp_path / 'mlruns'}")
+    mlflow.set_tracking_uri(f"sqlite:///{tmp_path / 'mlflow.db'}")
     mlflow.set_experiment("healthcare-lora-ci")
     res = run_lora_cpu_smoke_training(tmp_path / "artifacts", seed=42, rank=4, steps=20)
     with mlflow.start_run(run_name="ci-lora-smoke"):
