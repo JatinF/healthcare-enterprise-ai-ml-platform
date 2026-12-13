@@ -4,4 +4,4 @@ A shared healthcare AI/ML platform for centralized clinical RAG, model developme
 MLOps, evaluation, governed inference, and AI safety using exclusively synthetic data.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.5.0"

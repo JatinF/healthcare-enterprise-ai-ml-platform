@@ -80,3 +80,20 @@ def test_qdrant_adapter_tenant_filtered_search() -> None:
     hits = adapter.search(tenant_id="SYN-TENANT-NORTHBRIDGE", actor_role="clinician", query_embedding=vec, top_k=3)
     assert len(hits) >= 1
     assert adapter.search(tenant_id="SYN-TENANT-SOUTHLINE", actor_role="clinician", query_embedding=vec, top_k=3) == []
+
+
+@pytest.mark.skipif(not os.getenv("TEST_REDIS_URL"), reason="TEST_REDIS_URL not set (containerized Redis required)")
+def test_redis_distributed_quota_and_celery_app() -> None:
+    from healthcare_enterprise.distributed import RedisQuotaLimiter, create_celery_app
+    from healthcare_enterprise.errors import QuotaExceededError
+
+    url = os.environ["TEST_REDIS_URL"]
+    limiter = RedisQuotaLimiter(url, limit_per_minute=2)
+    tenant = f"SYN-REDIS-TEST-{os.getpid()}"
+    limiter.check(tenant)
+    limiter.check(tenant)
+    with pytest.raises(QuotaExceededError):
+        limiter.check(tenant)
+
+    celery_app = create_celery_app(broker_url=url, result_backend=url)
+    assert "healthcare.jobs.execute_outbox" in celery_app.tasks

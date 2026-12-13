@@ -5,10 +5,12 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY migrations ./migrations
 
-RUN pip install --no-cache-dir -e .
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch onnxruntime \
+    && pip install --no-cache-dir -e .
 
-RUN useradd --create-home --shell /bin/bash appuser
-USER appuser
+RUN useradd --uid 10001 --create-home --shell /bin/bash appuser \
+    && chown -R 10001:10001 /app
+USER 10001
 
 EXPOSE 8000
 CMD ["uvicorn", "healthcare_enterprise.gateway:create_gateway_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

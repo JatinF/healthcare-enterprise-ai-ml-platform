@@ -21,7 +21,6 @@ from healthcare_enterprise.safety import (
     detect_prompt_injection,
     evaluate_clinical_safety,
 )
-from healthcare_enterprise.store import PlatformStore
 
 EMBEDDING_DIM = 128
 _DEFAULT_EMBEDDER = FeatureHashEmbeddingProvider(dim=EMBEDDING_DIM)
@@ -191,11 +190,12 @@ class RagResult:
 
 
 class CentralizedRagService:
-    """Multi-tenant governed RAG engine with pre-retrieval authorization and claim-level citation entailment."""
+    """Multi-tenant governed RAG engine with SQLite, PostgreSQL+pgvector, or optional Qdrant retrieval."""
 
-    def __init__(self, store: PlatformStore, embedder: EmbeddingProvider | None = None) -> None:
+    def __init__(self, store: Any, embedder: EmbeddingProvider | None = None, qdrant_adapter: Any | None = None) -> None:
         self.store = store
         self.embedder: EmbeddingProvider = embedder or _DEFAULT_EMBEDDER
+        self.qdrant = qdrant_adapter
 
     def index_document(
         self,

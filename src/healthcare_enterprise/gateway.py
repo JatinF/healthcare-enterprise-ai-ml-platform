@@ -37,7 +37,7 @@ from healthcare_enterprise.safety import (
     HumanReviewService,
     evaluate_clinical_safety,
 )
-from healthcare_enterprise.store import PlatformStore, compute_request_fingerprint
+from healthcare_enterprise.store import compute_request_fingerprint, create_store
 
 # ── Typed Request Models ─────────────────────────────────────────────────────
 
@@ -99,6 +99,16 @@ class EmergencyDisableRequest(BaseModel):
     reason: str = Field(default="emergency safety action", max_length=500)
 
 
+class EvaluationRecordRequest(BaseModel):
+    dataset_version: str = Field(..., min_length=1, max_length=64)
+    dataset_checksum: str = Field(..., min_length=4, max_length=128)
+    metrics: dict[str, Any]
+    model_id: str = ""
+    model_version: str = ""
+    artifact_checksum: str = ""
+    code_commit: str = ""
+
+
 class ModelRegisterRequest(BaseModel):
     model_id: str = Field(..., min_length=2, max_length=128)
     version: str = Field(..., min_length=1, max_length=64)
@@ -146,15 +156,25 @@ class TenantQuotaLimiter:
 
 
 class PlatformServices:
-    """Container bundling core services attached to the FastAPI app state."""
+    """Container bundling core services wired to configured SQLite/PostgreSQL, Redis, and Qdrant backends."""
 
-    def __init__(self, store: PlatformStore, config: PlatformConfig, onnx_path: str | None = None) -> None:
+    def __init__(self, store: Any, config: PlatformConfig, onnx_path: str | None = None) -> None:
         self.store = store
         self.config = config
         self.telemetry = PlatformTelemetry()
-        self.quota = TenantQuotaLimiter(config.default_tenant_quota_per_minute)
+        if config.redis_url:
+            from healthcare_enterprise.distributed import RedisQuotaLimiter
+
+            self.quota: Any = RedisQuotaLimiter(config.redis_url, config.default_tenant_quota_per_minute)
+        else:
+            self.quota = TenantQuotaLimiter(config.default_tenant_quota_per_minute)
         self.embedder = create_embedding_provider(config.embedding_backend)
-        self.rag = CentralizedRagService(store, embedder=self.embedder)
+        qdrant_adapter = None
+        if config.vector_backend == "qdrant":
+            from healthcare_enterprise.vector_adapters import QdrantVectorAdapter
+
+            qdrant_adapter = QdrantVectorAdapter(config.qdrant_url)
+        self.rag = CentralizedRagService(store, embedder=self.embedder, qdrant_adapter=qdrant_adapter)
         self.router = ModelRouter(
             store,
             allow_external_providers=config.allow_external_providers,
@@ -216,17 +236,17 @@ _CONSOLE_HTML = """<!doctype html>
 
 
 def create_gateway_app(
-    store: PlatformStore | None = None,
+    store: Any | None = None,
     config: PlatformConfig | None = None,
     onnx_path: str | None = None,
 ) -> FastAPI:
     cfg = config or PlatformConfig.from_env()
-    db = store or PlatformStore(cfg.database_url)
+    db = store if store is not None else create_store(cfg.database_url)
     svc = PlatformServices(db, cfg, onnx_path=onnx_path)
 
     app = FastAPI(
         title="Healthcare Enterprise AI/ML Platform Gateway",
-        version="0.3.0",
+        version="0.5.0",
         description="Governed clinical RAG, MLOps, inference, safety guardrails, and audit gateway (synthetic data only).",
     )
     app.state.services = svc
@@ -689,6 +709,7 @@ def create_gateway_app(
             evaluation_id=req.evaluation_id,
             artifact_path=req.artifact_path,
             artifact_checksum=req.artifact_checksum,
+            require_pre_recorded_evidence=True,
         )
         return {"status": "registered", "model": model, "correlation_id": request.state.correlation_id}
 
@@ -705,6 +726,7 @@ def create_gateway_app(
             version=req.version,
             target_stage=req.target_stage,
             correlation_id=request.state.correlation_id,
+            require_verified_artifact=(req.target_stage == "active"),
         )
         return {"status": "promoted", "model": updated, "correlation_id": request.state.correlation_id}
 
@@ -747,6 +769,25 @@ def create_gateway_app(
             "evaluations": svc.store.list_evaluation_evidence(tenant_id=actor.tenant_id),
             "correlation_id": request.state.correlation_id,
         }
+
+    @app.post("/v1/evaluations")
+    async def record_evaluation_endpoint(
+        req: EvaluationRecordRequest,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "eval.run")
+        evidence = svc.governance.record_evaluation(
+            actor=actor,
+            dataset_version=req.dataset_version,
+            dataset_checksum=req.dataset_checksum,
+            metrics=req.metrics,
+            model_id=req.model_id,
+            model_version=req.model_version,
+            artifact_checksum=req.artifact_checksum,
+            code_commit=req.code_commit,
+        )
+        return {"status": "recorded", "evaluation": evidence, "correlation_id": request.state.correlation_id}
 
     @app.get("/v1/reviews")
     async def list_reviews(

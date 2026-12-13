@@ -22,18 +22,30 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
-        run: pip install -e ".[dev]" torch onnxruntime psycopg[binary]
+      - name: Install dependencies (CPU PyTorch, ONNX, Redis, Celery, MLflow, Postgres)
+        run: |
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch onnxruntime onnx
+          pip install -e ".[dev]" psycopg[binary] redis celery mlflow
       - name: Lint with ruff
-        run: ruff check src tests
-      - name: Run unit, integration, contract, security, privacy, safety, and gRPC tests
+        run: ruff check src tests scripts
+      - name: Run unit, integration (PG+pgvector, Redis/Celery, MLflow, ONNX), contract, security, safety, and gRPC tests
         env:
           TEST_POSTGRES_DSN: postgresql://healthcare_app:ci-test-password@localhost:5432/healthcare_ai
+          TEST_REDIS_URL: redis://localhost:6379/0
         run: pytest --cov=healthcare_enterprise --cov-fail-under=80
       - name: Run golden RAG evaluation gate (fails nonzero on regression)
         run: python -m healthcare_enterprise.cli evaluate
@@ -90,6 +102,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Build gateway container image
         run: docker build -f infrastructure/docker/Dockerfile.gateway -t healthcare-enterprise-ai-gateway:0.2.0 .
       - name: Create Kind Kubernetes cluster
@@ -97,17 +112,21 @@ jobs:
       - name: Load image into Kind and deploy Helm chart
         run: |
           kind load docker-image healthcare-enterprise-ai-gateway:0.2.0 --name chart-testing
-          helm upgrade --install healthcare-ai infrastructure/helm/healthcare-ai \
+          if ! helm upgrade --install healthcare-ai infrastructure/helm/healthcare-ai \
             --namespace healthcare-ai --create-namespace \
             --set replicaCount=1 \
-            --wait --timeout 180s
+            --wait --timeout 180s; then
+            kubectl -n healthcare-ai describe pods
+            kubectl -n healthcare-ai logs -l app.kubernetes.io/name=healthcare-ai-gateway --tail=100 || true
+            exit 1
+          fi
           kubectl -n healthcare-ai rollout status deployment/healthcare-ai-gateway --timeout=120s
           kubectl -n healthcare-ai get pods,svc,networkpolicy
-      - name: Verify live /health/live and /health/ready inside Kubernetes
+      - name: Run live E2E REST smoke, registry promotion/rollback, and concurrent inference benchmark in Kind
         run: |
+          pip install httpx pydantic PyJWT[crypto]
           kubectl -n healthcare-ai port-forward svc/healthcare-ai-gateway 18000:8000 &
           PF_PID=$!
           sleep 3
-          curl -fsS http://127.0.0.1:18000/health/live
-          curl -fsS http://127.0.0.1:18000/health/ready
+          PYTHONPATH=src python scripts/k8s_e2e_smoke.py http://127.0.0.1:18000
           kill $PF_PID || true

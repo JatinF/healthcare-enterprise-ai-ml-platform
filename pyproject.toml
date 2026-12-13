@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "healthcare-enterprise-ai-ml-platform"
-version = "0.2.0"
+version = "0.5.0"
 description = "Enterprise Healthcare AI/ML Platform — Clinical RAG, MLOps, Evaluation, Governed Inference and AI Safety"
 readme = "README.md"
 requires-python = ">=3.12"
