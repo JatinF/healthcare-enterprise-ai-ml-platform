@@ -1,18 +1,19 @@
-"""Thread-safe persistence layer with SQLite local core and PostgreSQL+pgvector schema parity.
+"""Thread-safe SQLite persistence layer with atomic transactions, tenant-aware model registry, and strict backend boundaries.
 
-All records are tenant-scoped. Audit and event payloads are sanitized before persistence
-so raw synthetic PHI/PII is never stored in logs or outbox events.
+Silent PostgreSQL-to-SQLite fallback is prohibited: PostgreSQL URLs must use PostgresPlatformStore.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
-import os
 import sqlite3
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+from healthcare_enterprise.errors import ConflictError
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS fhir_resources (
@@ -154,7 +155,20 @@ CREATE TABLE IF NOT EXISTS dead_letters (
     created_at REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS evaluation_evidence (
+    evaluation_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    dataset_version TEXT NOT NULL,
+    dataset_checksum TEXT NOT NULL,
+    metrics_json TEXT NOT NULL,
+    gate_passed INTEGER NOT NULL,
+    evidence_checksum TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS model_registry (
+    tenant_id TEXT NOT NULL,
     model_id TEXT NOT NULL,
     version TEXT NOT NULL,
     model_type TEXT NOT NULL,
@@ -162,15 +176,19 @@ CREATE TABLE IF NOT EXISTS model_registry (
     provider TEXT NOT NULL DEFAULT 'local',
     dataset_hash TEXT NOT NULL,
     code_commit TEXT NOT NULL,
+    evaluation_id TEXT NOT NULL,
     metrics_json TEXT NOT NULL DEFAULT '{}',
     gate_passed INTEGER NOT NULL DEFAULT 0,
+    registered_by TEXT NOT NULL,
     approved_by TEXT,
     artifact_path TEXT NOT NULL DEFAULT '',
+    artifact_checksum TEXT NOT NULL DEFAULT '',
     disabled INTEGER NOT NULL DEFAULT 0,
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
-    PRIMARY KEY (model_id, version)
+    PRIMARY KEY (tenant_id, model_id, version)
 );
+CREATE INDEX IF NOT EXISTS ix_model_registry_tenant_stage ON model_registry(tenant_id, stage);
 
 CREATE TABLE IF NOT EXISTS prompt_registry (
     prompt_id TEXT NOT NULL,
@@ -212,12 +230,14 @@ CREATE INDEX IF NOT EXISTS ix_usage_tenant ON usage_ledger(tenant_id, created_at
 
 CREATE TABLE IF NOT EXISTS idempotency_keys (
     tenant_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
     endpoint TEXT NOT NULL,
     idempotency_key TEXT NOT NULL,
+    request_fingerprint TEXT NOT NULL,
     response_json TEXT NOT NULL,
     status_code INTEGER NOT NULL,
     created_at REAL NOT NULL,
-    PRIMARY KEY (tenant_id, endpoint, idempotency_key)
+    PRIMARY KEY (tenant_id, actor_id, endpoint, idempotency_key)
 );
 
 CREATE TABLE IF NOT EXISTS control_plane_flags (
@@ -232,8 +252,14 @@ CREATE TABLE IF NOT EXISTS control_plane_flags (
 """
 
 
+def compute_request_fingerprint(payload: Any) -> str:
+    """Compute a deterministic SHA-256 fingerprint of a request payload for idempotency binding."""
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
 class PlatformStore:
-    """Thread-safe SQLite store with PostgreSQL/pgvector schema parity."""
+    """Thread-safe SQLite store for local CPU core; fails explicitly on non-SQLite URLs."""
 
     def __init__(self, database_url: str = "sqlite:///:memory:") -> None:
         self.database_url = database_url
@@ -241,21 +267,22 @@ class PlatformStore:
         self._db_path = self._resolve_sqlite_path(database_url)
         if self._db_path != ":memory:":
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
+        self._conn = sqlite3.connect(self._db_path, check_same_thread=False, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
         with self._lock:
             self._conn.executescript(SCHEMA_SQL)
-            self._conn.commit()
 
     @staticmethod
     def _resolve_sqlite_path(database_url: str) -> str:
+        if database_url.startswith(("postgresql://", "postgres://")):
+            raise RuntimeError(
+                "Silent PostgreSQL-to-SQLite fallback is disabled. "
+                "Use PostgresPlatformStore from healthcare_enterprise.postgres_store for PostgreSQL URLs."
+            )
         if database_url in ("sqlite://", "sqlite:///:memory:", ":memory:"):
             return ":memory:"
         if database_url.startswith("sqlite:///"):
             return database_url[len("sqlite:///") :]
-        if database_url.startswith("postgresql"):
-            # Fallback to local SQLite path when Postgres driver/server is not active in local core mode
-            return os.getenv("PLATFORM_SQLITE_FALLBACK", "./data/platform.db")
         return database_url
 
     def close(self) -> None:
@@ -286,7 +313,6 @@ class PlatformStore:
         provenance: dict[str, Any],
         retention_days: int = 365,
     ) -> bool:
-        """Insert a FHIR resource if dedup_hash is not already present. Returns True if newly inserted."""
         now = time.time()
         with self._lock:
             existing = self._conn.execute(
@@ -316,7 +342,6 @@ class PlatformStore:
                     now,
                 ),
             )
-            self._conn.commit()
             return True
 
     def list_fhir_resources(
@@ -337,40 +362,42 @@ class PlatformStore:
         params.append(limit)
         with self._lock:
             rows = self._conn.execute(query, params).fetchall()
-        results: list[dict[str, Any]] = []
-        for row in rows:
-            results.append(
-                {
-                    "resource_id": row["resource_id"],
-                    "tenant_id": row["tenant_id"],
-                    "resource_type": row["resource_type"],
-                    "patient_id": row["patient_id"],
-                    "consent_status": row["consent_status"],
-                    "data_use": row["data_use"],
-                    "dedup_hash": row["dedup_hash"],
-                    "payload": json.loads(row["payload_json"]),
-                    "provenance": json.loads(row["provenance_json"]),
-                    "retention_days": row["retention_days"],
-                    "deleted_at": row["deleted_at"],
-                    "created_at": row["created_at"],
-                }
-            )
-        return results
+        return [
+            {
+                "resource_id": row["resource_id"],
+                "tenant_id": row["tenant_id"],
+                "resource_type": row["resource_type"],
+                "patient_id": row["patient_id"],
+                "consent_status": row["consent_status"],
+                "data_use": row["data_use"],
+                "dedup_hash": row["dedup_hash"],
+                "payload": json.loads(row["payload_json"]),
+                "provenance": json.loads(row["provenance_json"]),
+                "retention_days": row["retention_days"],
+                "deleted_at": row["deleted_at"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
 
     def soft_delete_patient_data(self, tenant_id: str, patient_id: str) -> int:
-        """Enforce patient deletion across FHIR resources and RAG chunks for a tenant."""
         now = time.time()
         with self._lock:
-            cur1 = self._conn.execute(
-                "UPDATE fhir_resources SET deleted_at = ? WHERE tenant_id = ? AND patient_id = ? AND deleted_at IS NULL",
-                (now, tenant_id, patient_id),
-            )
-            cur2 = self._conn.execute(
-                "UPDATE rag_chunks SET deleted_at = ? WHERE tenant_id = ? AND patient_id = ? AND deleted_at IS NULL",
-                (now, tenant_id, patient_id),
-            )
-            self._conn.commit()
-            return cur1.rowcount + cur2.rowcount
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur1 = self._conn.execute(
+                    "UPDATE fhir_resources SET deleted_at = ? WHERE tenant_id = ? AND patient_id = ? AND deleted_at IS NULL",
+                    (now, tenant_id, patient_id),
+                )
+                cur2 = self._conn.execute(
+                    "UPDATE rag_chunks SET deleted_at = ? WHERE tenant_id = ? AND patient_id = ? AND deleted_at IS NULL",
+                    (now, tenant_id, patient_id),
+                )
+                self._conn.execute("COMMIT")
+                return cur1.rowcount + cur2.rowcount
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
     def quarantine_bundle(
         self,
@@ -388,16 +415,8 @@ class PlatformStore:
                 (quarantine_id, tenant_id, bundle_id, errors_json, payload_json, replayed, created_at)
                 VALUES (?, ?, ?, ?, ?, 0, ?)
                 """,
-                (
-                    quarantine_id,
-                    tenant_id,
-                    bundle_id,
-                    json.dumps(errors),
-                    json.dumps(payload),
-                    time.time(),
-                ),
+                (quarantine_id, tenant_id, bundle_id, json.dumps(errors), json.dumps(payload), time.time()),
             )
-            self._conn.commit()
 
     def get_quarantined_bundles(self, tenant_id: str, only_unreplayed: bool = True) -> list[dict[str, Any]]:
         query = "SELECT * FROM fhir_quarantine WHERE tenant_id = ?"
@@ -420,11 +439,7 @@ class PlatformStore:
 
     def mark_quarantine_replayed(self, quarantine_id: str) -> None:
         with self._lock:
-            self._conn.execute(
-                "UPDATE fhir_quarantine SET replayed = 1 WHERE quarantine_id = ?",
-                (quarantine_id,),
-            )
-            self._conn.commit()
+            self._conn.execute("UPDATE fhir_quarantine SET replayed = 1 WHERE quarantine_id = ?", (quarantine_id,))
 
     # ── RAG Chunks ──────────────────────────────────────────────────────────
 
@@ -469,7 +484,6 @@ class PlatformStore:
                     time.time(),
                 ),
             )
-            self._conn.commit()
 
     def list_rag_chunks(
         self,
@@ -478,7 +492,6 @@ class PlatformStore:
         actor_role: str | None = None,
         require_consent: bool = True,
     ) -> list[dict[str, Any]]:
-        """Retrieve authorized, non-deleted RAG chunks for a tenant before retrieval scoring."""
         query = "SELECT * FROM rag_chunks WHERE tenant_id = ? AND deleted_at IS NULL"
         params: list[Any] = [tenant_id]
         if require_consent:
@@ -549,7 +562,6 @@ class PlatformStore:
                     time.time(),
                 ),
             )
-            self._conn.commit()
             return int(cur.lastrowid or 0)
 
     def list_audit_logs(
@@ -619,7 +631,6 @@ class PlatformStore:
                     time.time(),
                 ),
             )
-            self._conn.commit()
 
     def list_traces(self, tenant_id: str, limit: int = 50) -> list[dict[str, Any]]:
         with self._lock:
@@ -683,17 +694,13 @@ class PlatformStore:
                     now,
                 ),
             )
-            self._conn.commit()
         return self.get_review(review_id)  # type: ignore[return-value]
 
     def get_review(self, review_id: str) -> dict[str, Any] | None:
         with self._lock:
-            r = self._conn.execute(
-                "SELECT * FROM human_reviews WHERE review_id = ?", (review_id,)
-            ).fetchone()
+            r = self._conn.execute("SELECT * FROM human_reviews WHERE review_id = ?", (review_id,)).fetchone()
             if r is None:
                 return None
-            # Fail closed on timeout: auto-expire if past expires_at and still pending/assigned
             status = r["status"]
             if status in ("pending", "assigned") and time.time() > r["expires_at"]:
                 status = "expired"
@@ -701,7 +708,6 @@ class PlatformStore:
                     "UPDATE human_reviews SET status = 'expired', updated_at = ? WHERE review_id = ?",
                     (time.time(), review_id),
                 )
-                self._conn.commit()
             return {
                 "review_id": r["review_id"],
                 "tenant_id": r["tenant_id"],
@@ -720,6 +726,23 @@ class PlatformStore:
                 "created_at": r["created_at"],
                 "updated_at": r["updated_at"],
             }
+
+    def list_reviews(self, tenant_id: str, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        query = "SELECT review_id FROM human_reviews WHERE tenant_id = ?"
+        params: list[Any] = [tenant_id]
+        if status:
+            query += " AND status = ?"
+            params.append(status)
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(query, params).fetchall()
+        items: list[dict[str, Any]] = []
+        for row in rows:
+            item = self.get_review(row["review_id"])
+            if item is not None:
+                items.append(item)
+        return items
 
     def update_review_state(
         self,
@@ -743,7 +766,6 @@ class PlatformStore:
                 """,
                 (status, assigned_to, reviewer_id, decision_notes, now, review_id),
             )
-            self._conn.commit()
         review = self.get_review(review_id)
         assert review is not None
         return review
@@ -789,7 +811,6 @@ class PlatformStore:
                     now,
                 ),
             )
-            self._conn.commit()
 
     def get_job(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -823,7 +844,6 @@ class PlatformStore:
                 """,
                 (event_id, topic, tenant_id, event_key, json.dumps(payload, sort_keys=True), time.time()),
             )
-            self._conn.commit()
 
     def fetch_pending_events(self, topic: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         query = "SELECT * FROM outbox_events WHERE status = 'pending'"
@@ -850,64 +870,74 @@ class PlatformStore:
         ]
 
     def mark_event_processed(self, consumer_group: str, event_id: str) -> bool:
-        """Idempotently mark an event as processed for a consumer group. Returns False if duplicate."""
         now = time.time()
         with self._lock:
-            existing = self._conn.execute(
-                "SELECT 1 FROM processed_events WHERE consumer_group = ? AND event_id = ?",
-                (consumer_group, event_id),
-            ).fetchone()
-            if existing is not None:
-                return False
-            self._conn.execute(
-                "INSERT INTO processed_events (consumer_group, event_id, processed_at) VALUES (?, ?, ?)",
-                (consumer_group, event_id, now),
-            )
-            self._conn.execute(
-                "UPDATE outbox_events SET status = 'processed', processed_at = ? WHERE event_id = ?",
-                (now, event_id),
-            )
-            self._conn.commit()
-            return True
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                existing = self._conn.execute(
+                    "SELECT 1 FROM processed_events WHERE consumer_group = ? AND event_id = ?",
+                    (consumer_group, event_id),
+                ).fetchone()
+                if existing is not None:
+                    self._conn.execute("COMMIT")
+                    return False
+                self._conn.execute(
+                    "INSERT INTO processed_events (consumer_group, event_id, processed_at) VALUES (?, ?, ?)",
+                    (consumer_group, event_id, now),
+                )
+                self._conn.execute(
+                    "UPDATE outbox_events SET status = 'processed', processed_at = ? WHERE event_id = ?",
+                    (now, event_id),
+                )
+                self._conn.execute("COMMIT")
+                return True
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
     def record_event_failure(self, event_id: str, max_retries: int, error_reason: str) -> bool:
-        """Increment attempt count; move to dead_letters if retries exhausted. Returns True if moved to DLQ."""
         with self._lock:
-            row = self._conn.execute(
-                "SELECT * FROM outbox_events WHERE event_id = ?", (event_id,)
-            ).fetchone()
-            if row is None:
-                return False
-            attempts = int(row["attempts"]) + 1
-            if attempts >= max_retries:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute(
+                    "SELECT * FROM outbox_events WHERE event_id = ?", (event_id,)
+                ).fetchone()
+                if row is None:
+                    self._conn.execute("COMMIT")
+                    return False
+                attempts = int(row["attempts"]) + 1
+                if attempts >= max_retries:
+                    self._conn.execute(
+                        "UPDATE outbox_events SET status = 'dead_letter', attempts = ? WHERE event_id = ?",
+                        (attempts, event_id),
+                    )
+                    self._conn.execute(
+                        """
+                        INSERT OR REPLACE INTO dead_letters
+                        (dlq_id, original_event_id, topic, tenant_id, error_reason, payload_json, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            f"dlq-{event_id}",
+                            event_id,
+                            row["topic"],
+                            row["tenant_id"],
+                            error_reason,
+                            row["payload_json"],
+                            time.time(),
+                        ),
+                    )
+                    self._conn.execute("COMMIT")
+                    return True
                 self._conn.execute(
-                    "UPDATE outbox_events SET status = 'dead_letter', attempts = ? WHERE event_id = ?",
+                    "UPDATE outbox_events SET attempts = ? WHERE event_id = ?",
                     (attempts, event_id),
                 )
-                self._conn.execute(
-                    """
-                    INSERT OR REPLACE INTO dead_letters
-                    (dlq_id, original_event_id, topic, tenant_id, error_reason, payload_json, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        f"dlq-{event_id}",
-                        event_id,
-                        row["topic"],
-                        row["tenant_id"],
-                        error_reason,
-                        row["payload_json"],
-                        time.time(),
-                    ),
-                )
-                self._conn.commit()
-                return True
-            self._conn.execute(
-                "UPDATE outbox_events SET attempts = ? WHERE event_id = ?",
-                (attempts, event_id),
-            )
-            self._conn.commit()
-            return False
+                self._conn.execute("COMMIT")
+                return False
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
     def list_dead_letters(self, tenant_id: str | None = None) -> list[dict[str, Any]]:
         query = "SELECT * FROM dead_letters"
@@ -930,11 +960,107 @@ class PlatformStore:
             for r in rows
         ]
 
-    # ── Model, Prompt & Dataset Registries ──────────────────────────────────
+    # ── Immutable Evaluation Evidence & Tenant-Aware Model Registry ─────────
+
+    def record_evaluation_evidence(
+        self,
+        *,
+        evaluation_id: str,
+        tenant_id: str,
+        dataset_version: str,
+        dataset_checksum: str,
+        metrics: dict[str, Any],
+        gate_passed: bool,
+        created_by: str,
+    ) -> dict[str, Any]:
+        """Persist immutable versioned evaluation evidence; refuses overwrite if evaluation_id exists."""
+        canonical = json.dumps(
+            {
+                "evaluation_id": evaluation_id,
+                "tenant_id": tenant_id,
+                "dataset_version": dataset_version,
+                "dataset_checksum": dataset_checksum,
+                "metrics": metrics,
+                "gate_passed": gate_passed,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        evidence_checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        now = time.time()
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT evaluation_id FROM evaluation_evidence WHERE evaluation_id = ?", (evaluation_id,)
+            ).fetchone()
+            if existing is not None:
+                raise ConflictError("immutable_evaluation_exists", f"evaluation evidence '{evaluation_id}' is immutable")
+            self._conn.execute(
+                """
+                INSERT INTO evaluation_evidence
+                (evaluation_id, tenant_id, dataset_version, dataset_checksum, metrics_json,
+                 gate_passed, evidence_checksum, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    evaluation_id,
+                    tenant_id,
+                    dataset_version,
+                    dataset_checksum,
+                    json.dumps(metrics, sort_keys=True),
+                    int(gate_passed),
+                    evidence_checksum,
+                    created_by,
+                    now,
+                ),
+            )
+        ev = self.get_evaluation_evidence(evaluation_id)
+        assert ev is not None
+        return ev
+
+    def get_evaluation_evidence(self, evaluation_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            r = self._conn.execute(
+                "SELECT * FROM evaluation_evidence WHERE evaluation_id = ?", (evaluation_id,)
+            ).fetchone()
+        if r is None:
+            return None
+        return {
+            "evaluation_id": r["evaluation_id"],
+            "tenant_id": r["tenant_id"],
+            "dataset_version": r["dataset_version"],
+            "dataset_checksum": r["dataset_checksum"],
+            "metrics": json.loads(r["metrics_json"]),
+            "gate_passed": bool(r["gate_passed"]),
+            "evidence_checksum": r["evidence_checksum"],
+            "created_by": r["created_by"],
+            "created_at": r["created_at"],
+        }
+
+    def list_evaluation_evidence(self, tenant_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM evaluation_evidence WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?",
+                (tenant_id, limit),
+            ).fetchall()
+        return [
+            {
+                "evaluation_id": r["evaluation_id"],
+                "tenant_id": r["tenant_id"],
+                "dataset_version": r["dataset_version"],
+                "dataset_checksum": r["dataset_checksum"],
+                "metrics": json.loads(r["metrics_json"]),
+                "gate_passed": bool(r["gate_passed"]),
+                "evidence_checksum": r["evidence_checksum"],
+                "created_by": r["created_by"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
 
     def register_model(
         self,
         *,
+        tenant_id: str,
         model_id: str,
         version: str,
         model_type: str,
@@ -942,79 +1068,135 @@ class PlatformStore:
         provider: str,
         dataset_hash: str,
         code_commit: str,
+        evaluation_id: str,
         metrics: dict[str, Any],
-        gate_passed: bool = False,
+        gate_passed: bool,
+        registered_by: str,
         approved_by: str | None = None,
         artifact_path: str = "",
+        artifact_checksum: str = "",
     ) -> None:
+        """Atomically register an immutable model candidate (rejects duplicate version overwrite)."""
         now = time.time()
         with self._lock:
-            self._conn.execute(
-                """
-                INSERT OR REPLACE INTO model_registry
-                (model_id, version, model_type, stage, provider, dataset_hash, code_commit,
-                 metrics_json, gate_passed, approved_by, artifact_path, disabled, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0,
-                        COALESCE((SELECT created_at FROM model_registry WHERE model_id = ? AND version = ?), ?), ?)
-                """,
-                (
-                    model_id,
-                    version,
-                    model_type,
-                    stage,
-                    provider,
-                    dataset_hash,
-                    code_commit,
-                    json.dumps(metrics, sort_keys=True),
-                    int(gate_passed),
-                    approved_by,
-                    artifact_path,
-                    model_id,
-                    version,
-                    now,
-                    now,
-                ),
-            )
-            self._conn.commit()
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                existing = self._conn.execute(
+                    "SELECT 1 FROM model_registry WHERE tenant_id = ? AND model_id = ? AND version = ?",
+                    (tenant_id, model_id, version),
+                ).fetchone()
+                if existing is not None:
+                    raise ConflictError(
+                        "model_version_immutable",
+                        f"model version '{model_id}:{version}' already exists for tenant",
+                    )
+                self._conn.execute(
+                    """
+                    INSERT INTO model_registry
+                    (tenant_id, model_id, version, model_type, stage, provider, dataset_hash, code_commit,
+                     evaluation_id, metrics_json, gate_passed, registered_by, approved_by,
+                     artifact_path, artifact_checksum, disabled, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                    """,
+                    (
+                        tenant_id,
+                        model_id,
+                        version,
+                        model_type,
+                        stage,
+                        provider,
+                        dataset_hash,
+                        code_commit,
+                        evaluation_id,
+                        json.dumps(metrics, sort_keys=True),
+                        int(gate_passed),
+                        registered_by,
+                        approved_by,
+                        artifact_path,
+                        artifact_checksum,
+                        now,
+                        now,
+                    ),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
-    def list_models(self, stage: str | None = None) -> list[dict[str, Any]]:
-        query = "SELECT * FROM model_registry"
+    def list_models(self, tenant_id: str | None = None, stage: str | None = None) -> list[dict[str, Any]]:
+        query = "SELECT * FROM model_registry WHERE 1=1"
         params: list[Any] = []
+        if tenant_id:
+            query += " AND tenant_id = ?"
+            params.append(tenant_id)
         if stage:
-            query += " WHERE stage = ?"
+            query += " AND stage = ?"
             params.append(stage)
         query += " ORDER BY updated_at DESC"
         with self._lock:
             rows = self._conn.execute(query, params).fetchall()
-        return [
-            {
-                "model_id": r["model_id"],
-                "version": r["version"],
-                "model_type": r["model_type"],
-                "stage": r["stage"],
-                "provider": r["provider"],
-                "dataset_hash": r["dataset_hash"],
-                "code_commit": r["code_commit"],
-                "metrics": json.loads(r["metrics_json"]),
-                "gate_passed": bool(r["gate_passed"]),
-                "approved_by": r["approved_by"],
-                "artifact_path": r["artifact_path"],
-                "disabled": bool(r["disabled"]),
-                "created_at": r["created_at"],
-                "updated_at": r["updated_at"],
-            }
-            for r in rows
-        ]
+        return [self._row_to_model(r) for r in rows]
 
-    def get_model(self, model_id: str, version: str) -> dict[str, Any] | None:
+    def get_model(self, tenant_id: str, model_id: str, version: str) -> dict[str, Any] | None:
         with self._lock:
             r = self._conn.execute(
-                "SELECT * FROM model_registry WHERE model_id = ? AND version = ?",
-                (model_id, version),
+                "SELECT * FROM model_registry WHERE tenant_id = ? AND model_id = ? AND version = ?",
+                (tenant_id, model_id, version),
             ).fetchone()
-        if r is None:
-            return None
+        return self._row_to_model(r) if r is not None else None
+
+    def get_active_model(self, tenant_id: str, model_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            r = self._conn.execute(
+                "SELECT * FROM model_registry WHERE tenant_id = ? AND model_id = ? AND stage = 'active' AND disabled = 0",
+                (tenant_id, model_id),
+            ).fetchone()
+        return self._row_to_model(r) if r is not None else None
+
+    def transition_model_stage_atomic(
+        self,
+        *,
+        tenant_id: str,
+        model_id: str,
+        version: str,
+        new_stage: str,
+        demote_active_to: str | None,
+        approved_by: str,
+    ) -> dict[str, Any]:
+        """Atomically transition model lifecycle stages within a single IMMEDIATE transaction."""
+        now = time.time()
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                if demote_active_to is not None:
+                    self._conn.execute(
+                        """
+                        UPDATE model_registry
+                        SET stage = ?, updated_at = ?
+                        WHERE tenant_id = ? AND model_id = ? AND stage = 'active' AND version != ?
+                        """,
+                        (demote_active_to, now, tenant_id, model_id, version),
+                    )
+                self._conn.execute(
+                    """
+                    UPDATE model_registry
+                    SET stage = ?, approved_by = ?, updated_at = ?
+                    WHERE tenant_id = ? AND model_id = ? AND version = ?
+                    """,
+                    (new_stage, approved_by, now, tenant_id, model_id, version),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+        updated = self.get_model(tenant_id, model_id, version)
+        assert updated is not None
+        return updated
+
+    @staticmethod
+    def _row_to_model(r: sqlite3.Row) -> dict[str, Any]:
         return {
+            "tenant_id": r["tenant_id"],
             "model_id": r["model_id"],
             "version": r["version"],
             "model_type": r["model_type"],
@@ -1022,28 +1204,17 @@ class PlatformStore:
             "provider": r["provider"],
             "dataset_hash": r["dataset_hash"],
             "code_commit": r["code_commit"],
+            "evaluation_id": r["evaluation_id"],
             "metrics": json.loads(r["metrics_json"]),
             "gate_passed": bool(r["gate_passed"]),
+            "registered_by": r["registered_by"],
             "approved_by": r["approved_by"],
             "artifact_path": r["artifact_path"],
+            "artifact_checksum": r["artifact_checksum"],
             "disabled": bool(r["disabled"]),
             "created_at": r["created_at"],
             "updated_at": r["updated_at"],
         }
-
-    def set_model_stage(
-        self, model_id: str, version: str, stage: str, approved_by: str | None = None
-    ) -> None:
-        with self._lock:
-            self._conn.execute(
-                """
-                UPDATE model_registry
-                SET stage = ?, approved_by = COALESCE(?, approved_by), updated_at = ?
-                WHERE model_id = ? AND version = ?
-                """,
-                (stage, approved_by, time.time(), model_id, version),
-            )
-            self._conn.commit()
 
     def register_prompt(
         self, *, prompt_id: str, version: str, template: str, policy_version: str, approved: bool = True
@@ -1057,7 +1228,6 @@ class PlatformStore:
                 """,
                 (prompt_id, version, template, policy_version, int(approved), time.time()),
             )
-            self._conn.commit()
 
     def record_dataset_lineage(
         self,
@@ -1093,7 +1263,6 @@ class PlatformStore:
                     time.time(),
                 ),
             )
-            self._conn.commit()
 
     def list_dataset_lineage(self, tenant_id: str | None = None) -> list[dict[str, Any]]:
         query = "SELECT * FROM dataset_lineage"
@@ -1120,7 +1289,7 @@ class PlatformStore:
             for r in rows
         ]
 
-    # ── Usage, Idempotency & Control Plane Kill-Switches ────────────────────
+    # ── Usage, Actor-Bound Idempotency & Control Plane Kill-Switches ────────
 
     def record_usage(
         self,
@@ -1154,7 +1323,6 @@ class PlatformStore:
                     time.time(),
                 ),
             )
-            self._conn.commit()
 
     def get_tenant_usage(self, tenant_id: str) -> dict[str, Any]:
         with self._lock:
@@ -1181,33 +1349,61 @@ class PlatformStore:
         }
 
     def get_idempotent_response(
-        self, tenant_id: str, endpoint: str, idempotency_key: str
+        self,
+        *,
+        tenant_id: str,
+        actor_id: str,
+        endpoint: str,
+        idempotency_key: str,
+        request_fingerprint: str,
     ) -> tuple[int, dict[str, Any]] | None:
+        """Retrieve cached idempotent response bound to (tenant, actor, endpoint, key, request_fingerprint)."""
         with self._lock:
             r = self._conn.execute(
                 """
-                SELECT status_code, response_json FROM idempotency_keys
-                WHERE tenant_id = ? AND endpoint = ? AND idempotency_key = ?
+                SELECT status_code, response_json, request_fingerprint FROM idempotency_keys
+                WHERE tenant_id = ? AND actor_id = ? AND endpoint = ? AND idempotency_key = ?
                 """,
-                (tenant_id, endpoint, idempotency_key),
+                (tenant_id, actor_id, endpoint, idempotency_key),
             ).fetchone()
         if r is None:
             return None
+        if r["request_fingerprint"] != request_fingerprint:
+            raise ConflictError(
+                "idempotency_key_conflict",
+                "Idempotency-Key was already used with a different request payload",
+            )
         return int(r["status_code"]), json.loads(r["response_json"])
 
     def save_idempotent_response(
-        self, tenant_id: str, endpoint: str, idempotency_key: str, status_code: int, response: dict[str, Any]
+        self,
+        *,
+        tenant_id: str,
+        actor_id: str,
+        endpoint: str,
+        idempotency_key: str,
+        request_fingerprint: str,
+        status_code: int,
+        response: dict[str, Any],
     ) -> None:
         with self._lock:
             self._conn.execute(
                 """
                 INSERT OR REPLACE INTO idempotency_keys
-                (tenant_id, endpoint, idempotency_key, response_json, status_code, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                (tenant_id, actor_id, endpoint, idempotency_key, request_fingerprint, response_json, status_code, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (tenant_id, endpoint, idempotency_key, json.dumps(response), status_code, time.time()),
+                (
+                    tenant_id,
+                    actor_id,
+                    endpoint,
+                    idempotency_key,
+                    request_fingerprint,
+                    json.dumps(response),
+                    status_code,
+                    time.time(),
+                ),
             )
-            self._conn.commit()
 
     def set_emergency_disable(
         self, scope_type: str, scope_id: str, disabled: bool, reason: str, updated_by: str
@@ -1221,7 +1417,6 @@ class PlatformStore:
                 """,
                 (scope_type, scope_id, int(disabled), reason, updated_by, time.time()),
             )
-            self._conn.commit()
 
     def is_disabled(self, scope_type: str, scope_id: str) -> bool:
         with self._lock:
@@ -1232,5 +1427,4 @@ class PlatformStore:
         return bool(r["disabled"]) if r is not None else False
 
 
-# Backward-compatible alias
 Store = PlatformStore

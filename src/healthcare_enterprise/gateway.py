@@ -1,4 +1,4 @@
-"""Centralized Healthcare AI Gateway (FastAPI) implementing Section 5 REST contracts (F01, F18)."""
+"""Centralized Healthcare AI Gateway (FastAPI) with OIDC auth, actor-bound idempotency, self-service APIs, and review console."""
 
 from __future__ import annotations
 
@@ -9,10 +9,11 @@ import uuid
 from typing import Any
 
 from fastapi import FastAPI, Header, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from healthcare_enterprise.config import PlatformConfig
+from healthcare_enterprise.embeddings import create_embedding_provider
 from healthcare_enterprise.errors import (
     PlatformError,
     QuotaExceededError,
@@ -30,13 +31,13 @@ from healthcare_enterprise.ml_pipeline import ModelGovernanceService, OnnxInfere
 from healthcare_enterprise.model_router import ModelRouter
 from healthcare_enterprise.observability import PlatformTelemetry
 from healthcare_enterprise.privacy import redact, scan_and_redact
-from healthcare_enterprise.rag import CentralizedRagService, embed_text
+from healthcare_enterprise.rag import CentralizedRagService
 from healthcare_enterprise.safety import (
     DRAFT_CLINICAL_NOTICE,
     HumanReviewService,
     evaluate_clinical_safety,
 )
-from healthcare_enterprise.store import PlatformStore
+from healthcare_enterprise.store import PlatformStore, compute_request_fingerprint
 
 # ── Typed Request Models ─────────────────────────────────────────────────────
 
@@ -51,7 +52,7 @@ class ChatCompletionRequest(BaseModel):
     messages: list[ChatMessage] = Field(..., min_length=1)
     max_tokens: int = Field(default=512, ge=1, le=4096)
     stream: bool = False
-    tenant_id: str | None = None  # Checked against claims; never trusted to override
+    tenant_id: str | None = None
 
 
 class EmbeddingRequest(BaseModel):
@@ -98,6 +99,30 @@ class EmergencyDisableRequest(BaseModel):
     reason: str = Field(default="emergency safety action", max_length=500)
 
 
+class ModelRegisterRequest(BaseModel):
+    model_id: str = Field(..., min_length=2, max_length=128)
+    version: str = Field(..., min_length=1, max_length=64)
+    model_type: str = Field(default="rag", max_length=64)
+    dataset_hash: str = Field(..., min_length=4, max_length=128)
+    code_commit: str = Field(..., min_length=2, max_length=64)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+    evaluation_id: str | None = None
+    artifact_path: str = ""
+    artifact_checksum: str = ""
+
+
+class ModelPromoteRequest(BaseModel):
+    model_id: str
+    version: str
+    target_stage: str = Field(default="active", pattern="^(staging|canary|active)$")
+
+
+class ModelRollbackRequest(BaseModel):
+    model_id: str
+    restore_version: str
+    reason: str = Field(..., min_length=3, max_length=500)
+
+
 # ── Per-tenant sliding-window rate limiter ───────────────────────────────────
 
 
@@ -128,19 +153,66 @@ class PlatformServices:
         self.config = config
         self.telemetry = PlatformTelemetry()
         self.quota = TenantQuotaLimiter(config.default_tenant_quota_per_minute)
-        self.rag = CentralizedRagService(store)
+        self.embedder = create_embedding_provider(config.embedding_backend)
+        self.rag = CentralizedRagService(store, embedder=self.embedder)
         self.router = ModelRouter(
             store,
             allow_external_providers=config.allow_external_providers,
             token_budget=config.default_token_budget,
+            max_concurrent_requests=config.max_concurrent_requests,
+            timeout_seconds=config.request_timeout_seconds,
+            local_model_endpoint=config.local_model_endpoint,
+            local_model_name=config.local_model_name,
         )
         self.reviews = HumanReviewService(
             store, policy_version=config.policy_version, ttl_seconds=config.review_ttl_seconds
         )
         self.ingestion = FhirIngestionService(store, policy_version=config.policy_version)
         self.jobs = EventAndJobProcessor(store)
-        self.ml_inference = OnnxInferenceService(onnx_path=onnx_path)
+        self.ml_inference = OnnxInferenceService(artifact_path=onnx_path, store=store)
         self.governance = ModelGovernanceService(store, policy_version=config.policy_version)
+
+
+_CONSOLE_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Healthcare Enterprise AI/ML — Clinician Review & Governance Console</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+  h1 { color: #0f172a; }
+  .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #f8fafc; }
+  input, button { padding: 0.5rem; margin-right: 0.5rem; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 0.75rem; border-radius: 6px; overflow-x: auto; }
+</style>
+</head>
+<body>
+  <h1>Healthcare Enterprise AI/ML Platform — Review &amp; Governance Console</h1>
+  <p><strong>Synthetic Data Only:</strong> Not a medical device or autonomous clinical decision system.</p>
+  <div class="card">
+    <label>Bearer Token: <input id="token" value="syn-admin-northbridge" size="34" /></label>
+    <button onclick="loadAll()">Refresh Platform State</button>
+  </div>
+  <div class="card"><h2>Pending Human Reviews</h2><pre id="reviews">Click Refresh Platform State...</pre></div>
+  <div class="card"><h2>Approved Models &amp; Registry</h2><pre id="models">...</pre></div>
+  <div class="card"><h2>Immutable Evaluation Evidence</h2><pre id="evals">...</pre></div>
+  <div class="card"><h2>Tenant Usage Telemetry</h2><pre id="usage">...</pre></div>
+  <script>
+    async function fetchJson(path) {
+      const token = document.getElementById('token').value;
+      const r = await fetch(path, { headers: { 'Authorization': 'Bearer ' + token } });
+      return await r.json();
+    }
+    async function loadAll() {
+      document.getElementById('reviews').textContent = JSON.stringify(await fetchJson('/v1/reviews'), null, 2);
+      document.getElementById('models').textContent = JSON.stringify(await fetchJson('/v1/models'), null, 2);
+      document.getElementById('evals').textContent = JSON.stringify(await fetchJson('/v1/evaluations'), null, 2);
+      document.getElementById('usage').textContent = JSON.stringify(await fetchJson('/v1/usage'), null, 2);
+    }
+  </script>
+</body>
+</html>
+"""
 
 
 def create_gateway_app(
@@ -154,7 +226,7 @@ def create_gateway_app(
 
     app = FastAPI(
         title="Healthcare Enterprise AI/ML Platform Gateway",
-        version="0.2.0",
+        version="0.3.0",
         description="Governed clinical RAG, MLOps, inference, safety guardrails, and audit gateway (synthetic data only).",
     )
     app.state.services = svc
@@ -193,7 +265,7 @@ def create_gateway_app(
         scope: str,
         requested_tenant: str | None = None,
     ) -> Actor:
-        actor = require_actor(authorization)
+        actor = require_actor(authorization, config=cfg)
         request.state.tenant_id = actor.tenant_id
         if svc.store.is_disabled("tenant", actor.tenant_id):
             raise ServiceDisabledError("tenant is disabled by control plane emergency kill-switch")
@@ -202,26 +274,34 @@ def create_gateway_app(
         svc.quota.check(actor.tenant_id)
         return actor
 
-    # ── Operations Endpoints ────────────────────────────────────────────────
+    # ── Operations & Governance Console ─────────────────────────────────────
 
     @app.get("/health/live")
     async def health_live() -> dict[str, Any]:
-        return {"status": "alive", "profile": cfg.profile}
+        return {"status": "alive", "profile": cfg.profile, "env": cfg.env}
 
     @app.get("/health/ready")
     async def health_ready() -> dict[str, Any]:
         db_ok = svc.store.health_check()
         if not db_ok:
             raise ServiceDisabledError("database not ready")
-        return {"status": "ready", "database": "ok", "policy_version": cfg.policy_version}
+        return {
+            "status": "ready",
+            "database": "ok",
+            "policy_version": cfg.policy_version,
+            "embedding_backend": svc.embedder.backend_name,
+        }
 
     @app.get("/metrics")
     async def metrics(authorization: str | None = Header(default=None)) -> Response:
-        # Protect operational metrics behind authenticated access
-        require_actor(authorization)
+        require_actor(authorization, config=cfg)
         return Response(content=svc.telemetry.render_prometheus(), media_type="text/plain; version=0.0.4")
 
-    # ── Core AI & Healthcare Endpoints (Section 5) ──────────────────────────
+    @app.get("/console", response_class=HTMLResponse)
+    async def governance_console() -> HTMLResponse:
+        return HTMLResponse(content=_CONSOLE_HTML)
+
+    # ── Core AI & Healthcare Endpoints ──────────────────────────────────────
 
     @app.post("/v1/chat/completions")
     async def chat_completions(
@@ -232,9 +312,16 @@ def create_gateway_app(
     ) -> Any:
         actor = _auth_and_guard(request, authorization, "chat.invoke", req.tenant_id)
         corr_id = request.state.correlation_id
+        fingerprint = compute_request_fingerprint(req.model_dump())
 
         if idempotency_key and not req.stream:
-            cached = svc.store.get_idempotent_response(actor.tenant_id, "/v1/chat/completions", idempotency_key)
+            cached = svc.store.get_idempotent_response(
+                tenant_id=actor.tenant_id,
+                actor_id=actor.user_id,
+                endpoint="/v1/chat/completions",
+                idempotency_key=idempotency_key,
+                request_fingerprint=fingerprint,
+            )
             if cached is not None:
                 return JSONResponse(status_code=cached[0], content=cached[1])
 
@@ -269,7 +356,15 @@ def create_gateway_app(
                 "correlation_id": corr_id,
             }
             if idempotency_key:
-                svc.store.save_idempotent_response(actor.tenant_id, "/v1/chat/completions", idempotency_key, 200, body)
+                svc.store.save_idempotent_response(
+                    tenant_id=actor.tenant_id,
+                    actor_id=actor.user_id,
+                    endpoint="/v1/chat/completions",
+                    idempotency_key=idempotency_key,
+                    request_fingerprint=fingerprint,
+                    status_code=200,
+                    response=body,
+                )
             return body
 
         result = svc.router.invoke(
@@ -277,6 +372,7 @@ def create_gateway_app(
             prompt=joined_prompt,
             capability="chat",
             max_tokens=req.max_tokens,
+            tenant_id=actor.tenant_id,
         )
         if result["phi_detected"] or result["pii_detected"]:
             svc.telemetry.observe_phi_redaction("chat_input")
@@ -301,7 +397,7 @@ def create_gateway_app(
             policy_version=cfg.policy_version,
             phi_detected=result["phi_detected"],
             pii_detected=result["pii_detected"],
-            detail={"failover_used": result["failover_used"], "tokens": result["prompt_tokens"] + result["completion_tokens"]},
+            detail={"failover_used": result["failover_used"], "backend_type": result["backend_type"]},
         )
 
         if req.stream:
@@ -319,6 +415,7 @@ def create_gateway_app(
             "citations": [],
             "policy_version": cfg.policy_version,
             "model_version": f"{result['model_id']}:{result['model_version']}",
+            "backend_type": result["backend_type"],
             "review_state": "not_required",
             "correlation_id": corr_id,
             "failover_used": result["failover_used"],
@@ -329,7 +426,15 @@ def create_gateway_app(
             },
         }
         if idempotency_key:
-            svc.store.save_idempotent_response(actor.tenant_id, "/v1/chat/completions", idempotency_key, 200, body)
+            svc.store.save_idempotent_response(
+                tenant_id=actor.tenant_id,
+                actor_id=actor.user_id,
+                endpoint="/v1/chat/completions",
+                idempotency_key=idempotency_key,
+                request_fingerprint=fingerprint,
+                status_code=200,
+                response=body,
+            )
         return body
 
     @app.post("/v1/embeddings")
@@ -346,7 +451,7 @@ def create_gateway_app(
             sanitized = scan_and_redact(text)
             if sanitized.has_protected_data:
                 svc.telemetry.observe_phi_redaction("embeddings_input")
-            vec = embed_text(sanitized.redacted_text)
+            vec = svc.embedder.embed(sanitized.redacted_text)
             vectors.append({"index": idx, "embedding": vec})
             total_tokens += max(1, len(sanitized.redacted_text.split()))
         svc.store.record_usage(
@@ -362,6 +467,7 @@ def create_gateway_app(
         return {
             "status": "approved",
             "model_version": f"{req.model}:1.0.0",
+            "embedding_backend": svc.embedder.backend_name,
             "policy_version": cfg.policy_version,
             "review_state": "not_required",
             "correlation_id": corr_id,
@@ -418,6 +524,7 @@ def create_gateway_app(
             detail={
                 "abstained": rag_res.abstained,
                 "groundedness": rag_res.groundedness_score,
+                "claim_entailment": rag_res.claim_entailment_score,
                 "citation_count": len(rag_res.citations),
                 "review_state": review_state,
             },
@@ -427,6 +534,9 @@ def create_gateway_app(
             "answer": rag_res.answer,
             "citations": rag_res.citations,
             "groundedness_score": rag_res.groundedness_score,
+            "claim_entailment_score": rag_res.claim_entailment_score,
+            "claim_verifications": rag_res.claim_verifications,
+            "embedding_backend": rag_res.embedding_backend,
             "retrieval_mode": rag_res.retrieval_mode,
             "policy_version": cfg.policy_version,
             "model_version": "local-clinical-synth-v1:1.0.0",
@@ -443,7 +553,7 @@ def create_gateway_app(
     ) -> dict[str, Any]:
         actor = _auth_and_guard(request, authorization, "inference.predict", req.tenant_id)
         corr_id = request.state.correlation_id
-        pred = svc.ml_inference.predict(req.features)
+        pred = svc.ml_inference.predict(req.features, tenant_id=actor.tenant_id, model_id=req.model_id)
         svc.store.add_audit(
             correlation_id=corr_id,
             tenant_id=actor.tenant_id,
@@ -459,7 +569,7 @@ def create_gateway_app(
             "prediction": pred,
             "citations": [],
             "policy_version": cfg.policy_version,
-            "model_version": f"{req.model_id}:1.0.0",
+            "model_version": f"{req.model_id}:{pred['model_version']}",
             "review_state": "not_required",
             "correlation_id": corr_id,
         }
@@ -470,12 +580,14 @@ def create_gateway_app(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        _auth_and_guard(request, authorization, "documents.summarize", req.tenant_id)
+        actor = _auth_and_guard(request, authorization, "documents.summarize", req.tenant_id)
         corr_id = request.state.correlation_id
         scan = scan_and_redact(req.document_text)
         if scan.has_protected_data:
             svc.telemetry.observe_phi_redaction("summarize_input")
-        result = svc.router.invoke(model_id=req.model, prompt=scan.redacted_text, capability="summarize")
+        result = svc.router.invoke(
+            model_id=req.model, prompt=scan.redacted_text, capability="summarize", tenant_id=actor.tenant_id
+        )
         return {
             "status": "approved",
             "summary": f"{redact(result['content'])} ({DRAFT_CLINICAL_NOTICE})",
@@ -496,8 +608,15 @@ def create_gateway_app(
     ) -> Any:
         actor = _auth_and_guard(request, authorization, "jobs.write", req.tenant_id)
         corr_id = request.state.correlation_id
+        fingerprint = compute_request_fingerprint(req.model_dump())
         if idempotency_key:
-            cached = svc.store.get_idempotent_response(actor.tenant_id, "/v1/jobs", idempotency_key)
+            cached = svc.store.get_idempotent_response(
+                tenant_id=actor.tenant_id,
+                actor_id=actor.user_id,
+                endpoint="/v1/jobs",
+                idempotency_key=idempotency_key,
+                request_fingerprint=fingerprint,
+            )
             if cached is not None:
                 return JSONResponse(status_code=cached[0], content=cached[1])
         job = svc.jobs.submit_job(
@@ -510,7 +629,15 @@ def create_gateway_app(
             "correlation_id": corr_id,
         }
         if idempotency_key:
-            svc.store.save_idempotent_response(actor.tenant_id, "/v1/jobs", idempotency_key, 200, body)
+            svc.store.save_idempotent_response(
+                tenant_id=actor.tenant_id,
+                actor_id=actor.user_id,
+                endpoint="/v1/jobs",
+                idempotency_key=idempotency_key,
+                request_fingerprint=fingerprint,
+                status_code=200,
+                response=body,
+            )
         return body
 
     @app.get("/v1/jobs/{job_id}")
@@ -528,17 +655,109 @@ def create_gateway_app(
             "correlation_id": request.state.correlation_id,
         }
 
+    # ── Self-Service Catalog, Governance & Reviews (Phase 5: items 44-45) ───
+
     @app.get("/v1/models")
     async def list_models(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        _auth_and_guard(request, authorization, "models.read")
+        actor = _auth_and_guard(request, authorization, "models.read")
         return {
             "status": "approved",
             "serving_catalog": svc.router.list_catalog(),
-            "registered_models": svc.store.list_models(),
+            "registered_models": svc.store.list_models(tenant_id=actor.tenant_id),
             "policy_version": cfg.policy_version,
+            "correlation_id": request.state.correlation_id,
+        }
+
+    @app.post("/v1/models/register")
+    async def register_model_endpoint(
+        req: ModelRegisterRequest,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "models.register")
+        model = svc.governance.register_candidate(
+            actor=actor,
+            model_id=req.model_id,
+            version=req.version,
+            model_type=req.model_type,
+            dataset_hash=req.dataset_hash,
+            code_commit=req.code_commit,
+            metrics=req.metrics,
+            evaluation_id=req.evaluation_id,
+            artifact_path=req.artifact_path,
+            artifact_checksum=req.artifact_checksum,
+        )
+        return {"status": "registered", "model": model, "correlation_id": request.state.correlation_id}
+
+    @app.post("/v1/models/promote")
+    async def promote_model_endpoint(
+        req: ModelPromoteRequest,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "models.promote")
+        updated = svc.governance.promote_model(
+            actor=actor,
+            model_id=req.model_id,
+            version=req.version,
+            target_stage=req.target_stage,
+            correlation_id=request.state.correlation_id,
+        )
+        return {"status": "promoted", "model": updated, "correlation_id": request.state.correlation_id}
+
+    @app.post("/v1/models/rollback")
+    async def rollback_model_endpoint(
+        req: ModelRollbackRequest,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "models.rollback")
+        updated = svc.governance.rollback_model(
+            actor=actor,
+            model_id=req.model_id,
+            restore_version=req.restore_version,
+            reason=req.reason,
+            correlation_id=request.state.correlation_id,
+        )
+        return {"status": "rolled_back", "model": updated, "correlation_id": request.state.correlation_id}
+
+    @app.get("/v1/datasets")
+    async def list_datasets(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "models.read")
+        return {
+            "status": "approved",
+            "datasets": svc.store.list_dataset_lineage(tenant_id=actor.tenant_id),
+            "correlation_id": request.state.correlation_id,
+        }
+
+    @app.get("/v1/evaluations")
+    async def list_evaluations(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "models.read")
+        return {
+            "status": "approved",
+            "evaluations": svc.store.list_evaluation_evidence(tenant_id=actor.tenant_id),
+            "correlation_id": request.state.correlation_id,
+        }
+
+    @app.get("/v1/reviews")
+    async def list_reviews(
+        request: Request,
+        status: str | None = None,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        actor = _auth_and_guard(request, authorization, "reviews.read")
+        return {
+            "status": "approved",
+            "reviews": svc.store.list_reviews(tenant_id=actor.tenant_id, status=status),
             "correlation_id": request.state.correlation_id,
         }
 

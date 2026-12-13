@@ -1,0 +1,24 @@
+stages:
+  generate_synthetic_fhir:
+    cmd: python -m healthcare_enterprise.cli generate-data
+    deps:
+      - src/healthcare_enterprise/synthetic_data.py
+    outs:
+      - data/sample-fhir/northbridge_fhir_bundle.json
+      - data/sample-fhir/southline_fhir_bundle.json
+
+  train_demand_model:
+    cmd: python -m healthcare_enterprise.cli train
+    deps:
+      - src/healthcare_enterprise/ml_pipeline.py
+    outs:
+      - data/artifacts
+
+  evaluate_rag:
+    cmd: python -m healthcare_enterprise.cli evaluate
+    deps:
+      - src/healthcare_enterprise/rag.py
+      - src/healthcare_enterprise/evaluation.py
+    metrics:
+      - benchmarks/reports/evaluation_report.json:
+          cache: false

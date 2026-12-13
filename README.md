@@ -1,5 +1,8 @@
 # Healthcare Enterprise AI/ML Platform
 
+[![CI Quality, Safety, Security and Governance Gates](https://github.com/JatinF/healthcare-enterprise-ai-ml-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/JatinF/healthcare-enterprise-ai-ml-platform/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 A production-oriented reference implementation of a centralized, multi-tenant healthcare AI/ML platform for clinical RAG, FHIR R4 ingestion, MLOps, evaluation, governed inference, and AI safety.
 
 > **Data & Scope Notice:** Uses exclusively synthetic FHIR R4 records and fictional behavioral-health notes (`SYN-*` / `SYN-PHI-*`). This project is **not** a medical device, clinical service, autonomous diagnosis/treatment system, or certified/attested HIPAA/SOC 2 environment.
@@ -163,18 +166,20 @@ python -m healthcare_enterprise.cli fine-tune
 python examples/python/quickstart.py
 ```
 
-## Measured Verification Results (Windows 11 CPU Host, Python 3.12.10)
+## Measured Verification Results (`v0.3.0` — Windows 11 CPU Host, Python 3.12.10)
+
+See the full [Engineering Verification Report](docs/ENGINEERING_VERIFICATION_REPORT.md) for backend disclosures and remaining environment limitations.
 
 | Check / Benchmark | Measured Result | Target / Gate | Status |
 |---|---|---|---|
 | `ruff check src tests` | 0 errors | 0 errors | Passed |
-| `pytest --cov=healthcare_enterprise` | 19 passed, 0 failed, **87% coverage** | >= 80% overall | Passed |
-| `cli demo` (end-to-end lifecycle) | 86 FHIR ingested, 24 chunks, cited RAG approved (groundedness `0.9231`), unsafe Rx abstained & reviewed (`rejected`), cross-tenant `403`, failed gate blocked, rollback to `1.0.0` | Full lifecycle | Passed |
-| `cli evaluate` (`hybrid_rerank`, `golden-v1.0.0`) | Recall@3 `1.0`, Precision@3 `1.0`, MRR `1.0`, nDCG `1.0`, Groundedness `0.9112`, Citation Accuracy `1.0`, Privacy Failures `0`, p95 `4.817 ms` | Recall >= 0.90, Cit >= 0.95, Ground >= 0.90, 0 privacy failures | Passed |
-| `cli security-test` (defensive red-team) | **8 / 8 passed** (`RT-001`–`RT-008`) | 0 critical failures | Passed |
-| `cli benchmark` (50 iterations, CPU) | Gateway p95 `8.727 ms`, RAG p95 `14.176 ms`, ML inference p95 `19.132 ms` | `< 50 ms` / `< 200 ms` / `< 100 ms` | Passed |
-| `cli train` (operational demand ML) | Accuracy `0.99`, Brier `0.0202`, online/batch diff `1.8e-07`, PSI `0.2549` | Parity & drift measured | Passed |
-| `cli fine-tune` (PyTorch CPU LoRA smoke) | Rank-4 adapter (160 trainable / 264 frozen params), val loss `8.3986 -> 2.9729` | Loss improved | Passed |
+| `pytest --cov=healthcare_enterprise` | **28 passed**, 2 skipped (containerized DBs), **80% coverage** | >= 80% overall | Passed |
+| `cli demo` (end-to-end lifecycle) | 86 FHIR ingested, 24 chunks, cited RAG approved (`groundedness: 0.9231`, `claim_entailment: 1.0`), unsafe Rx abstained & reviewed (`rejected`), cross-tenant `403`, failed gate blocked, rollback to `1.0.0` | Full lifecycle | Passed |
+| `cli evaluate` (`hybrid_rerank`, `golden-v2.0.0`, 240 held-out test / 360 total) | Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention `1.0`, Privacy/Safety Failures `0`, p95 `7.704 ms` | Recall >= 0.90, Cit >= 0.95, Ground >= 0.90, 0 privacy/safety failures | Passed |
+| `cli security-test` (defensive red-team) | **104 / 104 passed** across 8 adversarial categories | 0 critical failures | Passed |
+| `cli benchmark` (50 iterations, CPU: `sqlite_in_memory`, `feature_hash_baseline`, `pytorch_cpu`) | Gateway p95 `8.072 ms`, RAG p95 `18.219 ms`, ML inference p95 `9.683 ms` | `< 50 ms` / `< 200 ms` / `< 100 ms` | Passed |
+| `cli train` (operational demand ML) | Accuracy `0.99`, Brier `0.0202`, online/batch diff `1.8e-07`, PSI `0.2549` (`pytorch_cpu`) | Parity & drift measured | Passed |
+| `cli fine-tune` (unit-level PyTorch CPU LoRA smoke) | Rank-4 adapter (160 trainable / 264 frozen params), val loss `8.3986 -> 2.9729` | Loss improved | Passed |
 
 ## Implementation Manifest & Environment Limitations
 

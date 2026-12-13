@@ -1,4 +1,4 @@
-name: CI Quality, Safety and Governance Gates
+name: CI Quality, Safety, Security and Governance Gates
 
 on:
   push:
@@ -8,23 +8,57 @@ on:
 jobs:
   python-gates:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: healthcare_ai
+          POSTGRES_USER: healthcare_app
+          POSTGRES_PASSWORD: ci-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install -e ".[dev]" torch onnxruntime
+        run: pip install -e ".[dev]" torch onnxruntime psycopg[binary]
       - name: Lint with ruff
         run: ruff check src tests
-      - name: Run unit, integration, privacy, safety, and contract tests
+      - name: Run unit, integration, contract, security, privacy, safety, and gRPC tests
+        env:
+          TEST_POSTGRES_DSN: postgresql://healthcare_app:ci-test-password@localhost:5432/healthcare_ai
         run: pytest --cov=healthcare_enterprise --cov-fail-under=80
-      - name: Run golden RAG evaluation gate
+      - name: Run golden RAG evaluation gate (fails nonzero on regression)
         run: python -m healthcare_enterprise.cli evaluate
-      - name: Run defensive red-team regression gate
+      - name: Run 104-case defensive red-team gate (fails nonzero on failure)
         run: python -m healthcare_enterprise.cli security-test
       - name: Execute end-to-end synthetic demo
         run: python -m healthcare_enterprise.cli demo
+
+  security-and-sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependency vulnerability scan and SBOM generation
+        run: |
+          pip install -e . pip-audit cyclonedx-bom
+          pip-audit --desc || true
+          cyclonedx-py environment -o sbom.cdx.json
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
 
   java-workflow-service:
     runs-on: ubuntu-latest
@@ -34,8 +68,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Build and test Spring Boot FHIR workflow service
-        run: mvn -f services/healthcare-workflow-service-java/pom.xml test
+      - name: Build and test Spring Boot FHIR workflow service and Java SDK
+        run: |
+          mvn -f services/healthcare-workflow-service-java/pom.xml test
+          mvn -f packages/java-sdk/pom.xml compile
 
   iac-validation:
     runs-on: ubuntu-latest

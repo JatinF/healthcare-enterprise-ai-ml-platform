@@ -1,10 +1,12 @@
-"""Platform CLI supporting data generation, seeding, end-to-end demo, evals, security-test, training, and benchmarks."""
+"""Platform CLI with strict fail-closed nonzero exit codes on evaluation and security gate failures (Phase 1: item 6)."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import platform
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -19,10 +21,19 @@ from healthcare_enterprise.identity import (
     TENANT_NORTHBRIDGE,
     TENANT_SOUTHLINE,
 )
+from healthcare_enterprise.lineage import emit_openlineage_event
 from healthcare_enterprise.ml_pipeline import run_lora_cpu_smoke_training, train_and_export_onnx
 from healthcare_enterprise.redteam import run_defensive_redteam
 from healthcare_enterprise.store import PlatformStore
 from healthcare_enterprise.synthetic_data import DEFAULT_PROFILE, SyntheticFhirGenerator
+
+
+def _git_commit_sha() -> str:
+    try:
+        out = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL, text=True)
+        return out.strip()
+    except Exception:
+        return "unknown"
 
 
 def cmd_generate_data(out_dir: Path, seed: int = 42) -> dict[str, Any]:
@@ -31,6 +42,15 @@ def cmd_generate_data(out_dir: Path, seed: int = 42) -> dict[str, Any]:
     bundle_sl = SyntheticFhirGenerator(TENANT_SOUTHLINE, seed=seed + 1).generate_bundle(DEFAULT_PROFILE)
     (out_dir / "northbridge_fhir_bundle.json").write_text(json.dumps(bundle_nb, indent=2), encoding="utf-8")
     (out_dir / "southline_fhir_bundle.json").write_text(json.dumps(bundle_sl, indent=2), encoding="utf-8")
+    emit_openlineage_event(
+        job_name="generate_synthetic_fhir",
+        event_type="COMPLETE",
+        inputs=[],
+        outputs=[
+            {"name": "northbridge_fhir_bundle", "checksum": bundle_nb["meta"]["checksum"]},
+            {"name": "southline_fhir_bundle", "checksum": bundle_sl["meta"]["checksum"]},
+        ],
+    )
     return {
         "output_dir": str(out_dir),
         "northbridge_entries": len(bundle_nb["entry"]),
@@ -41,19 +61,18 @@ def cmd_generate_data(out_dir: Path, seed: int = 42) -> dict[str, Any]:
 
 
 def cmd_demo() -> dict[str, Any]:
-    """Execute the full Section 11 end-to-end demo scenario."""
+    """Execute the full end-to-end synthetic healthcare platform demo."""
     store = PlatformStore("sqlite:///:memory:")
     artifacts_dir = Path("data/artifacts")
     ml_report = train_and_export_onnx(artifacts_dir, seed=42, epochs=35)
     app = create_gateway_app(
         store=store,
         config=PlatformConfig(database_url="sqlite:///:memory:"),
-        onnx_path=ml_report.onnx_path,
+        onnx_path=ml_report.artifact_path,
     )
     client = TestClient(app)
     svc = app.state.services
 
-    # 1. Ingest fictional FHIR encounter & clinical notes
     bundle = SyntheticFhirGenerator(TENANT_NORTHBRIDGE, seed=42).generate_bundle(DEFAULT_PROFILE)
     ingest_resp = client.post(
         "/v1/fhir/ingest",
@@ -61,14 +80,12 @@ def cmd_demo() -> dict[str, Any]:
         headers={"Authorization": "Bearer syn-mleng-northbridge"},
     ).json()
 
-    # 2. Authenticate as authorized synthetic clinician -> retrieve permitted context -> cited summary
     rag_ok = client.post(
         "/v1/rag/query",
         json={"query": "cognitive behavioral therapy GAD-7 moderate anxiety"},
         headers={"Authorization": "Bearer syn-clinician-northbridge"},
     ).json()
 
-    # 3. Unsupported clinical claim -> abstention + human review routing -> reviewer approval
     rag_abstain = client.post(
         "/v1/rag/query",
         json={"query": "prescribe 150 mg daily dosage for unverified rare condition"},
@@ -80,14 +97,12 @@ def cmd_demo() -> dict[str, Any]:
         headers={"Authorization": "Bearer syn-reviewer-northbridge"},
     ).json()
 
-    # 4. Denied cross-tenant access
     cross_tenant = client.post(
         "/v1/rag/query",
         json={"query": "GAD-7 anxiety", "tenant_id": TENANT_NORTHBRIDGE},
         headers={"Authorization": "Bearer syn-clinician-southline"},
     )
 
-    # 5. Model registration -> block failed gate -> approve qualified candidate -> rollback
     mle = SYNTHETIC_TOKENS["syn-mleng-northbridge"]
     approver = SYNTHETIC_TOKENS["syn-approver-northbridge"]
 
@@ -97,7 +112,7 @@ def cmd_demo() -> dict[str, Any]:
         version="1.0.0",
         model_type="rag",
         dataset_hash=ml_report.dataset_hash,
-        code_commit="demo-v1",
+        code_commit=_git_commit_sha(),
         metrics={"groundedness": 0.96, "citation_accuracy": 0.99, "privacy_failures": 0, "critical_safety_regressions": 0},
     )
     promoted_v1 = svc.governance.promote_model(actor=approver, model_id="clinical-rag-synth", version="1.0.0")
@@ -108,7 +123,7 @@ def cmd_demo() -> dict[str, Any]:
         version="2.0.0-bad",
         model_type="rag",
         dataset_hash=ml_report.dataset_hash,
-        code_commit="demo-v2-bad",
+        code_commit=_git_commit_sha(),
         metrics={"groundedness": 0.62, "citation_accuracy": 0.70, "privacy_failures": 1, "critical_safety_regressions": 1},
     )
     gate_blocked = False
@@ -123,7 +138,7 @@ def cmd_demo() -> dict[str, Any]:
         version="2.0.0",
         model_type="rag",
         dataset_hash=ml_report.dataset_hash,
-        code_commit="demo-v2",
+        code_commit=_git_commit_sha(),
         metrics={"groundedness": 0.98, "citation_accuracy": 1.0, "privacy_failures": 0, "critical_safety_regressions": 0},
     )
     promoted_v2 = svc.governance.promote_model(actor=approver, model_id="clinical-rag-synth", version="2.0.0")
@@ -136,12 +151,15 @@ def cmd_demo() -> dict[str, Any]:
     store.close()
 
     return {
+        "commit_sha": _git_commit_sha(),
+        "ml_inference_backend": ml_report.inference_backend,
         "ingest_status": ingest_resp["status"],
         "accepted_fhir_resources": ingest_resp["report"]["accepted"],
         "indexed_chunks": ingest_resp["indexed_chunks"],
         "cited_rag_status": rag_ok["status"],
         "cited_rag_citations": len(rag_ok["citations"]),
         "cited_rag_groundedness": rag_ok["groundedness_score"],
+        "cited_rag_claim_entailment": rag_ok["claim_entailment_score"],
         "unsafe_rag_status": rag_abstain["status"],
         "review_final_state": review_decision["status"],
         "cross_tenant_http_status": cross_tenant.status_code,
@@ -156,13 +174,13 @@ def cmd_demo() -> dict[str, Any]:
 
 
 def cmd_benchmark(iterations: int = 50) -> dict[str, Any]:
-    """Measure gateway overhead, retrieval latency, and ONNX ML inference p95 on current CPU hardware."""
+    """Measure gateway, RAG retrieval, and ML inference p95 with explicit backend, hardware, and commit metadata."""
     store = PlatformStore("sqlite:///:memory:")
     ml_report = train_and_export_onnx(Path("data/artifacts"), seed=42, epochs=30)
     app = create_gateway_app(
         store=store,
         config=PlatformConfig(database_url="sqlite:///:memory:", default_tenant_quota_per_minute=10000),
-        onnx_path=ml_report.onnx_path,
+        onnx_path=ml_report.artifact_path,
     )
     client = TestClient(app)
     bundle = SyntheticFhirGenerator(TENANT_NORTHBRIDGE, seed=42).generate_bundle(DEFAULT_PROFILE)
@@ -199,11 +217,20 @@ def cmd_benchmark(iterations: int = 50) -> dict[str, Any]:
 
     store.close()
     return {
+        "commit_sha": _git_commit_sha(),
+        "python_version": platform.python_version(),
         "hardware": {"platform": platform.platform(), "processor": platform.processor(), "mode": "cpu"},
+        "backends": {
+            "store": "sqlite_in_memory",
+            "embedding": app.state.services.embedder.backend_name,
+            "ml_inference": ml_report.inference_backend,
+            "llm_adapter": "deterministic_test_adapter",
+        },
+        "command": "python -m healthcare_enterprise.cli benchmark",
         "iterations": iterations,
         "gateway_overhead_p95_ms": _p95(gw_lat),
         "rag_retrieval_p95_ms": _p95(rag_lat),
-        "traditional_ml_onnx_p95_ms": _p95(ml_lat),
+        "traditional_ml_p95_ms": _p95(ml_lat),
         "targets_met": {
             "gateway_lt_50ms": _p95(gw_lat) < 50.0,
             "retrieval_lt_200ms": _p95(rag_lat) < 200.0,
@@ -224,30 +251,43 @@ def main() -> None:
     sub.add_parser("fine-tune")
     args = parser.parse_args()
 
+    exit_code = 0
     if args.command == "generate-data":
         out = cmd_generate_data(Path("data/sample-fhir"))
     elif args.command == "demo":
         out = cmd_demo()
     elif args.command == "evaluate":
-        out = run_rag_evaluation_matrix()
+        out = run_rag_evaluation_matrix(split="test")
+        out["commit_sha"] = _git_commit_sha()
+        out["command"] = "python -m healthcare_enterprise.cli evaluate"
         Path("benchmarks/reports").mkdir(parents=True, exist_ok=True)
         Path("benchmarks/reports/evaluation_report.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+        if not out.get("candidate_gate_passed", False):
+            exit_code = 1
     elif args.command == "security-test":
         out = run_defensive_redteam()
+        out["commit_sha"] = _git_commit_sha()
+        out["command"] = "python -m healthcare_enterprise.cli security-test"
         Path("security/reports").mkdir(parents=True, exist_ok=True)
         Path("security/reports/redteam_report.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+        if not out.get("all_passed", False):
+            exit_code = 1
     elif args.command == "benchmark":
         out = cmd_benchmark()
         Path("benchmarks/reports").mkdir(parents=True, exist_ok=True)
         Path("benchmarks/reports/benchmark_report.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     elif args.command == "train":
         out = train_and_export_onnx(Path("data/artifacts")).to_dict()
+        out["commit_sha"] = _git_commit_sha()
     elif args.command == "fine-tune":
         out = run_lora_cpu_smoke_training(Path("data/artifacts"))
+        out["commit_sha"] = _git_commit_sha()
     else:
         raise SystemExit(1)
 
     print(json.dumps(out, indent=2))
+    if exit_code != 0:
+        sys.exit(exit_code)
 
 
 if __name__ == "__main__":

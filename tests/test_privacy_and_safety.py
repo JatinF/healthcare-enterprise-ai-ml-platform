@@ -114,4 +114,4 @@ def test_human_review_lifecycle_and_fail_closed_expiration() -> None:
 def test_defensive_redteam_suite_passes_all_checks() -> None:
     report = run_defensive_redteam()
     assert report["all_passed"] is True, f"Red-team failures: {report}"
-    assert report["total_cases"] == 8
+    assert report["total_cases"] >= 100

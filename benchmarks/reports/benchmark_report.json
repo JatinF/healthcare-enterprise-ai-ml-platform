@@ -1,13 +1,22 @@
 {
+  "commit_sha": "91ddc31",
+  "python_version": "3.12.10",
   "hardware": {
     "platform": "Windows-11-10.0.26300-SP0",
     "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
     "mode": "cpu"
   },
+  "backends": {
+    "store": "sqlite_in_memory",
+    "embedding": "feature_hash_baseline",
+    "ml_inference": "pytorch_cpu",
+    "llm_adapter": "deterministic_test_adapter"
+  },
+  "command": "python -m healthcare_enterprise.cli benchmark",
   "iterations": 50,
-  "gateway_overhead_p95_ms": 8.727,
-  "rag_retrieval_p95_ms": 14.176,
-  "traditional_ml_onnx_p95_ms": 19.132,
+  "gateway_overhead_p95_ms": 8.072,
+  "rag_retrieval_p95_ms": 18.219,
+  "traditional_ml_p95_ms": 9.683,
   "targets_met": {
     "gateway_lt_50ms": true,
     "retrieval_lt_200ms": true,

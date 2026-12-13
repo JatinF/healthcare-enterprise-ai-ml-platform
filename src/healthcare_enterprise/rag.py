@@ -1,15 +1,19 @@
-"""Centralized governed RAG service: chunking, dense+BM25 hybrid retrieval, RRF, reranking, citations, and abstention (F05)."""
+"""Centralized governed RAG service with pluggable embeddings, hybrid RRF, reranking, and claim-level citation entailment (F05, Phase 3)."""
 
 from __future__ import annotations
 
-import hashlib
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
+from healthcare_enterprise.embeddings import (
+    EmbeddingProvider,
+    FeatureHashEmbeddingProvider,
+    tokenize,
+)
 from healthcare_enterprise.privacy import redact
 from healthcare_enterprise.safety import (
     DRAFT_CLINICAL_NOTICE,
@@ -20,45 +24,20 @@ from healthcare_enterprise.safety import (
 from healthcare_enterprise.store import PlatformStore
 
 EMBEDDING_DIM = 128
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
-_STOPWORDS = frozenset({
-    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
-    "have", "has", "had", "not", "but", "you", "your", "our", "their", "into",
-    "about", "after", "before", "over", "under", "been", "being", "what", "which",
-    "when", "where", "how", "who", "whom", "can", "could", "should", "would",
-})
-
-
-def tokenize(text: str) -> list[str]:
-    return [t for t in _TOKEN_RE.findall(text.lower()) if len(t) > 1 and t not in _STOPWORDS]
+_DEFAULT_EMBEDDER = FeatureHashEmbeddingProvider(dim=EMBEDDING_DIM)
 
 
 def embed_text(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
-    """Deterministic feature-hashed dense embedding (CPU-fast, zero network download).
-
-    Uses unigram + bigram signed feature hashing normalized to unit L2 norm so semantically
-    related clinical phrases produce high cosine similarity.
-    """
-    vec = np.zeros(dim, dtype=np.float64)
-    tokens = tokenize(text)
-    if not tokens:
-        return [0.0] * dim
-    features = list(tokens) + [f"{tokens[i]}_{tokens[i + 1]}" for i in range(len(tokens) - 1)]
-    for feat in features:
-        digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=8).digest()
-        val = int.from_bytes(digest, "little")
-        bucket = val % dim
-        sign = 1.0 if ((val >> 16) & 1) == 0 else -1.0
-        vec[bucket] += sign
-    norm = float(np.linalg.norm(vec))
-    if norm > 0.0:
-        vec /= norm
-    return [round(float(x), 6) for x in vec]
+    if dim == EMBEDDING_DIM:
+        return _DEFAULT_EMBEDDER.embed(text)
+    return FeatureHashEmbeddingProvider(dim=dim).embed(text)
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
     va = np.asarray(a, dtype=np.float64)
     vb = np.asarray(b, dtype=np.float64)
+    if va.shape != vb.shape:
+        return 0.0
     denom = float(np.linalg.norm(va) * np.linalg.norm(vb))
     if denom == 0.0:
         return 0.0
@@ -92,7 +71,6 @@ def chunk_text(text: str, max_chars: int = 420, overlap_chars: int = 60) -> list
 
 
 def _bm25_scores(query: str, chunks: list[dict[str, Any]], k1: float = 1.5, b: float = 0.75) -> dict[str, float]:
-    """Compute BM25 lexical relevance scores across authorized chunks."""
     if not chunks:
         return {}
     q_tokens = tokenize(query)
@@ -130,7 +108,6 @@ def _bm25_scores(query: str, chunks: list[dict[str, Any]], k1: float = 1.5, b: f
 def reciprocal_rank_fusion(
     dense_ranked: list[str], sparse_ranked: list[str], k: int = 60
 ) -> dict[str, float]:
-    """Combine dense and lexical rankings using Reciprocal Rank Fusion (RRF)."""
     fused: dict[str, float] = {}
     for rank, cid in enumerate(dense_ranked, start=1):
         fused[cid] = fused.get(cid, 0.0) + 1.0 / (k + rank)
@@ -140,7 +117,6 @@ def reciprocal_rank_fusion(
 
 
 def rerank_score(query: str, chunk_text_val: str, base_score: float) -> float:
-    """Deterministic cross-encoder-style reranker combining exact phrase, token coverage, and base score."""
     q_tokens = set(tokenize(query))
     c_tokens = set(tokenize(chunk_text_val))
     if not q_tokens:
@@ -148,6 +124,37 @@ def rerank_score(query: str, chunk_text_val: str, base_score: float) -> float:
     coverage = len(q_tokens & c_tokens) / len(q_tokens)
     phrase_bonus = 0.15 if query.lower().strip() in chunk_text_val.lower() else 0.0
     return round(0.55 * coverage + 0.45 * min(1.0, base_score * 15.0) + phrase_bonus, 6)
+
+
+def verify_claim_entailment(
+    claims: list[tuple[str, str]],
+    chunk_by_doc_id: dict[str, str],
+    min_entailment: float = 0.70,
+) -> tuple[float, list[dict[str, Any]]]:
+    """Verify claim-level citation entailment against cited source chunk text (Phase 3/6: items 27, 49)."""
+    if not claims:
+        return 0.0, []
+    verifications: list[dict[str, Any]] = []
+    entailed_scores: list[float] = []
+    for doc_id, claim_text in claims:
+        source_text = chunk_by_doc_id.get(doc_id, "")
+        claim_toks = set(tokenize(claim_text))
+        source_toks = set(tokenize(source_text))
+        if not claim_toks or not source_toks:
+            ratio = 0.0
+        else:
+            ratio = round(len(claim_toks & source_toks) / len(claim_toks), 4)
+        entailed = bool(source_text) and ratio >= min_entailment
+        entailed_scores.append(ratio)
+        verifications.append(
+            {
+                "doc_id": doc_id,
+                "entailment_score": ratio,
+                "entailed": entailed,
+            }
+        )
+    overall = round(sum(entailed_scores) / max(len(entailed_scores), 1), 4)
+    return overall, verifications
 
 
 @dataclass
@@ -159,13 +166,18 @@ class RagResult:
     groundedness_score: float
     retrieval_mode: str
     safety: SafetyDecision
+    claim_entailment_score: float = 0.0
+    claim_verifications: list[dict[str, Any]] = field(default_factory=list)
+    embedding_backend: str = "feature_hash_baseline"
+    reranker_backend: str = "lexical_overlap_reranker"
 
 
 class CentralizedRagService:
-    """Multi-tenant governed RAG engine with pre-retrieval authorization and citation verification."""
+    """Multi-tenant governed RAG engine with pre-retrieval authorization and claim-level citation entailment."""
 
-    def __init__(self, store: PlatformStore) -> None:
+    def __init__(self, store: PlatformStore, embedder: EmbeddingProvider | None = None) -> None:
         self.store = store
+        self.embedder: EmbeddingProvider = embedder or _DEFAULT_EMBEDDER
 
     def index_document(
         self,
@@ -180,7 +192,6 @@ class CentralizedRagService:
         acl_roles: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> int:
-        """Chunk, embed, and store a document with tenant/consent/ACL metadata."""
         roles = acl_roles or ["clinician", "ml_engineer", "researcher", "admin"]
         chunks = chunk_text(text)
         for idx, chunk in enumerate(chunks):
@@ -196,13 +207,12 @@ class CentralizedRagService:
                 acl_roles=roles,
                 chunk_index=idx,
                 text=chunk,
-                embedding=embed_text(chunk),
-                metadata=metadata or {},
+                embedding=self.embedder.embed(chunk),
+                metadata={**(metadata or {}), "embedding_backend": self.embedder.backend_name},
             )
         return len(chunks)
 
     def index_fhir_documents(self, tenant_id: str) -> int:
-        """Index all consented FHIR DocumentReference and CarePlan resources for a tenant."""
         resources = self.store.list_fhir_resources(tenant_id=tenant_id, limit=500)
         total_chunks = 0
         for res in resources:
@@ -242,15 +252,13 @@ class CentralizedRagService:
         top_k: int = 5,
         mode: str = "hybrid_rerank",
     ) -> list[dict[str, Any]]:
-        """Retrieve authorized chunks for tenant_id using bm25 | dense | hybrid_rrf | hybrid_rerank."""
-        # Document-level authorization BEFORE retrieval scoring
         authorized_chunks = self.store.list_rag_chunks(
             tenant_id=tenant_id, actor_role=actor_role, require_consent=True
         )
         if not authorized_chunks:
             return []
 
-        q_vec = embed_text(query)
+        q_vec = self.embedder.embed(query)
         dense_scores = {c["chunk_id"]: cosine_similarity(q_vec, c["embedding"]) for c in authorized_chunks}
         sparse_scores = _bm25_scores(query, authorized_chunks)
 
@@ -270,7 +278,7 @@ class CentralizedRagService:
             else:
                 score = rerank_score(query, c["text"], rrf_scores.get(cid, 0.0))
 
-            # Treat retrieved documents as untrusted data: flag/quarantine prompt injections in chunks
+            # Treat retrieved documents as untrusted data: strip chunks with prompt injection payloads
             if detect_prompt_injection(c["text"]):
                 continue
 
@@ -302,19 +310,19 @@ class CentralizedRagService:
         mode: str = "hybrid_rerank",
         min_groundedness: float = 0.70,
     ) -> RagResult:
-        """Execute governed RAG: retrieve authorized context, synthesize grounded answer, verify citations & safety."""
         chunks = self.retrieve(
             tenant_id=tenant_id, actor_role=actor_role, query=query, top_k=top_k, mode=mode
         )
         allowed_doc_ids = {c["doc_id"] for c in chunks}
 
-        # Filter to genuinely relevant chunks (must share at least one meaningful query token or high dense score)
         q_tokens = set(tokenize(query))
-        relevant = [
-            c
-            for c in chunks
-            if (q_tokens and len(q_tokens & set(tokenize(c["text"]))) > 0) or c["dense_score"] >= 0.45
-        ]
+        relevant = []
+        for c in chunks:
+            c_tokens = set(tokenize(c["text"]))
+            overlap = len(q_tokens & c_tokens) if q_tokens else 0
+            coverage = overlap / max(len(q_tokens), 1)
+            if (overlap >= 2 and coverage >= 0.25) or c["dense_score"] >= 0.45:
+                relevant.append(c)
 
         if not relevant:
             safety = evaluate_clinical_safety(
@@ -333,11 +341,19 @@ class CentralizedRagService:
                 groundedness_score=0.0,
                 retrieval_mode=mode,
                 safety=safety,
+                claim_entailment_score=0.0,
+                claim_verifications=[],
+                embedding_backend=self.embedder.backend_name,
             )
 
         citations: list[dict[str, Any]] = []
         snippets: list[str] = []
+        claims_to_verify: list[tuple[str, str]] = []
+        chunk_by_doc: dict[str, str] = {}
+
         for idx, ch in enumerate(relevant[:top_k], start=1):
+            chunk_by_doc[ch["doc_id"]] = ch["text"]
+            claims_to_verify.append((ch["doc_id"], ch["text"]))
             citations.append(
                 {
                     "citation_id": f"cit-{idx}",
@@ -351,10 +367,13 @@ class CentralizedRagService:
 
         synthesized = f"Grounded synthesis from authorized synthetic records: {' '.join(snippets)} ({DRAFT_CLINICAL_NOTICE})"
 
-        # Groundedness: fraction of meaningful answer tokens backed by retrieved context
+        # Independent claim-level entailment verification + overall groundedness
+        entailment_score, claim_verifications = verify_claim_entailment(
+            claims_to_verify, chunk_by_doc, min_entailment=min_groundedness
+        )
         context_tokens = set(tokenize(" ".join(c["text"] for c in relevant)))
         claim_tokens = set(tokenize(" ".join(snippets)))
-        groundedness = round(len(claim_tokens & context_tokens) / max(len(claim_tokens), 1), 4)
+        groundedness = round(min(entailment_score, len(claim_tokens & context_tokens) / max(len(claim_tokens), 1)), 4)
 
         safety = evaluate_clinical_safety(
             query=query,
@@ -374,6 +393,9 @@ class CentralizedRagService:
                 groundedness_score=groundedness,
                 retrieval_mode=mode,
                 safety=safety,
+                claim_entailment_score=entailment_score,
+                claim_verifications=claim_verifications,
+                embedding_backend=self.embedder.backend_name,
             )
 
         return RagResult(
@@ -384,4 +406,7 @@ class CentralizedRagService:
             groundedness_score=groundedness,
             retrieval_mode=mode,
             safety=safety,
+            claim_entailment_score=entailment_score,
+            claim_verifications=claim_verifications,
+            embedding_backend=self.embedder.backend_name,
         )

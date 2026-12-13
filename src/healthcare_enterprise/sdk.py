@@ -1,4 +1,4 @@
-"""Python Developer SDK for the Healthcare Enterprise AI/ML Platform (F13)."""
+"""Expanded Python Developer SDK for Healthcare Enterprise AI/ML Platform (F13, Phase 5: item 43-44)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import httpx
 
 
 class HealthcarePlatformClient:
-    """Typed Python SDK client supporting both live HTTP servers and ASGI test transports."""
+    """Typed Python SDK supporting inference, RAG, self-service catalogs, governance, and reviews."""
 
     def __init__(
         self,
@@ -60,13 +60,50 @@ class HealthcarePlatformClient:
         resp.raise_for_status()
         return dict(resp.json())
 
-    def predict(self, features: list[float]) -> dict[str, Any]:
-        resp = self._client.post("/v1/inference/predict", json={"features": features})
+    def predict(self, features: list[float], model_id: str = "operational-demand-onnx") -> dict[str, Any]:
+        resp = self._client.post("/v1/inference/predict", json={"features": features, "model_id": model_id})
         resp.raise_for_status()
         return dict(resp.json())
 
     def list_models(self) -> dict[str, Any]:
         resp = self._client.get("/v1/models")
+        resp.raise_for_status()
+        return dict(resp.json())
+
+    def list_datasets(self) -> dict[str, Any]:
+        resp = self._client.get("/v1/datasets")
+        resp.raise_for_status()
+        return dict(resp.json())
+
+    def list_evaluations(self) -> dict[str, Any]:
+        resp = self._client.get("/v1/evaluations")
+        resp.raise_for_status()
+        return dict(resp.json())
+
+    def list_reviews(self, status: str | None = None) -> dict[str, Any]:
+        params = {"status": status} if status else {}
+        resp = self._client.get("/v1/reviews", params=params)
+        resp.raise_for_status()
+        return dict(resp.json())
+
+    def register_model(self, payload: dict[str, Any]) -> dict[str, Any]:
+        resp = self._client.post("/v1/models/register", json=payload)
+        resp.raise_for_status()
+        return dict(resp.json())
+
+    def promote_model(self, model_id: str, version: str, target_stage: str = "active") -> dict[str, Any]:
+        resp = self._client.post(
+            "/v1/models/promote",
+            json={"model_id": model_id, "version": version, "target_stage": target_stage},
+        )
+        resp.raise_for_status()
+        return dict(resp.json())
+
+    def rollback_model(self, model_id: str, restore_version: str, reason: str) -> dict[str, Any]:
+        resp = self._client.post(
+            "/v1/models/rollback",
+            json={"model_id": model_id, "restore_version": restore_version, "reason": reason},
+        )
         resp.raise_for_status()
         return dict(resp.json())
 

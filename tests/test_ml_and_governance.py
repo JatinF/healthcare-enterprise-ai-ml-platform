@@ -92,5 +92,5 @@ def test_model_registry_gates_role_separation_promotion_and_rollback() -> None:
 
     rb = gov.rollback_model(actor=approver, model_id="clinical-rag-synth", restore_version="1.0.0", reason="drill")
     assert rb["stage"] == "active"
-    assert store.get_model("clinical-rag-synth", "2.0.0")["stage"] == "rolled_back"  # type: ignore[index]
+    assert store.get_model(approver.tenant_id, "clinical-rag-synth", "2.0.0")["stage"] == "rolled_back"  # type: ignore[index]
     store.close()

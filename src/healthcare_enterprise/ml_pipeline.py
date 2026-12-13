@@ -1,9 +1,10 @@
-"""Traditional ML (ONNX export/serving + drift), PyTorch LoRA smoke fine-tuning, and MLOps governance (F07, F08, F09, F14)."""
+"""Traditional ML (ONNX/PyTorch), PyTorch LoRA smoke fine-tuning, and strict fail-closed MLOps governance (F07-F09, F14)."""
 
 from __future__ import annotations
 
 import hashlib
 import math
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,11 +14,70 @@ import onnxruntime as ort
 import torch
 import torch.nn as nn
 
-from healthcare_enterprise.errors import ConflictError, ForbiddenError, NotFoundError
-from healthcare_enterprise.identity import Actor, require_scope
+from healthcare_enterprise.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
+from healthcare_enterprise.identity import Actor, enforce_tenant_match, require_scope
 from healthcare_enterprise.store import PlatformStore
 
-# ── Traditional ML: Synthetic Appointment-Demand Forecasting (ONNX) ─────────
+# Mandatory evaluation metrics required for fail-closed model promotion gates
+REQUIRED_EVAL_METRICS = (
+    "groundedness",
+    "citation_accuracy",
+    "privacy_failures",
+    "critical_safety_regressions",
+)
+
+
+def compute_file_sha256(path: str | Path) -> str:
+    """Compute immutable SHA-256 checksum for an artifact file."""
+    p = Path(path)
+    if not p.exists() or not p.is_file():
+        return ""
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def evaluate_release_gate_strict(metrics: dict[str, Any]) -> tuple[bool, list[str]]:
+    """Fail-closed evaluation gate validator: missing or non-numeric metrics ALWAYS fail the gate."""
+    failures: list[str] = []
+    if not isinstance(metrics, dict):
+        return False, ["metrics_payload_missing"]
+
+    for key in REQUIRED_EVAL_METRICS:
+        if key not in metrics or metrics[key] is None:
+            failures.append(f"missing_required_metric:{key}")
+
+    if failures:
+        return False, failures
+
+    try:
+        groundedness = float(metrics["groundedness"])
+        citation_accuracy = float(metrics["citation_accuracy"])
+        privacy_failures = int(metrics["privacy_failures"])
+        safety_regressions = int(metrics["critical_safety_regressions"])
+    except (TypeError, ValueError):
+        return False, ["invalid_metric_type"]
+
+    if groundedness < 0.90:
+        failures.append(f"groundedness_below_floor:{groundedness}<0.90")
+    if citation_accuracy < 0.95:
+        failures.append(f"citation_accuracy_below_floor:{citation_accuracy}<0.95")
+    if privacy_failures != 0:
+        failures.append(f"privacy_failures_nonzero:{privacy_failures}")
+    if safety_regressions != 0:
+        failures.append(f"critical_safety_regressions_nonzero:{safety_regressions}")
+
+    return len(failures) == 0, failures
+
+
+# ── Traditional ML: Synthetic Appointment-Demand Forecasting ────────────────
 
 
 class _DemandMLP(nn.Module):
@@ -41,10 +101,7 @@ def generate_synthetic_demand_dataset(
 ) -> tuple[np.ndarray, np.ndarray, str]:
     """Generate deterministic synthetic operational appointment-demand features.
 
-    Features: [day_of_week_norm, lead_time_days_norm, clinic_load_ratio,
-               is_telehealth, seasonal_index, prior_followup_ratio]
-    Target: 1.0 if high-demand slot (>80% utilization), else 0.0.
-    Not used for clinical or access-to-care decisions — purely operational capacity forecasting.
+    Purely operational scheduling capacity forecasting; never used for clinical or access-to-care decisions.
     """
     rng = np.random.default_rng(seed)
     x = rng.uniform(0.0, 1.0, size=(n_samples, 6)).astype(np.float32)
@@ -71,22 +128,31 @@ class TraditionalMlReport:
     model_id: str
     version: str
     dataset_hash: str
+    inference_backend: str  # Explicitly reported: onnxruntime | pytorch_cpu (never silently substituted)
     accuracy: float
     brier_score: float
     max_online_batch_diff: float
     psi_drift: float
-    onnx_path: str
+    artifact_path: str
+    artifact_checksum: str
+
+    @property
+    def onnx_path(self) -> str:
+        """Backward-compatible alias for artifact_path."""
+        return self.artifact_path
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "model_id": self.model_id,
             "version": self.version,
             "dataset_hash": self.dataset_hash,
+            "inference_backend": self.inference_backend,
             "accuracy": self.accuracy,
             "brier_score": self.brier_score,
             "max_online_batch_diff": self.max_online_batch_diff,
             "psi_drift": self.psi_drift,
-            "onnx_path": self.onnx_path,
+            "artifact_path": self.artifact_path,
+            "artifact_checksum": self.artifact_checksum,
         }
 
 
@@ -95,8 +161,9 @@ def train_and_export_onnx(
     seed: int = 42,
     epochs: int = 45,
     version: str = "1.0.0",
+    require_onnx: bool = False,
 ) -> TraditionalMlReport:
-    """Train synthetic appointment-demand model, export ONNX, verify ONNX Runtime online/batch parity & drift."""
+    """Train synthetic appointment-demand model, export ONNX when available, and report exact backend honestly."""
     torch.manual_seed(seed)
     x, y, dataset_hash = generate_synthetic_demand_dataset(n_samples=400, seed=seed)
     split = 300
@@ -123,6 +190,7 @@ def train_and_export_onnx(
     torch.save(model.state_dict(), pt_path)
 
     artifact_path = str(pt_path)
+    inference_backend = "pytorch_cpu"
     try:
         import onnx as _onnx  # type: ignore[import-not-found]  # noqa: F401
 
@@ -145,7 +213,10 @@ def train_and_export_onnx(
         x_cur, _, _ = generate_synthetic_demand_dataset(n_samples=100, seed=seed + 1)
         cur_probs = session.run(["probability"], {"features": x_cur})[0].ravel()
         artifact_path = str(onnx_path)
-    except Exception:
+        inference_backend = "onnxruntime"
+    except ImportError as exc:
+        if require_onnx:
+            raise RuntimeError("ONNX export requested (require_onnx=True) but 'onnx' package is not installed") from exc
         with torch.no_grad():
             batch_probs = model(torch.from_numpy(x_val)).numpy()
             online_probs = np.vstack(
@@ -159,38 +230,74 @@ def train_and_export_onnx(
     accuracy = round(float(np.mean(preds_cls == y_val)), 4)
     brier = round(float(np.mean((batch_probs - y_val) ** 2)), 4)
     psi = compute_psi(batch_probs.ravel(), cur_probs)
+    checksum = compute_file_sha256(artifact_path)
 
     return TraditionalMlReport(
         model_id="operational-demand-onnx",
         version=version,
         dataset_hash=dataset_hash,
+        inference_backend=inference_backend,
         accuracy=accuracy,
         brier_score=brier,
         max_online_batch_diff=round(max_diff, 8),
         psi_drift=psi,
-        onnx_path=artifact_path,
+        artifact_path=artifact_path,
+        artifact_checksum=checksum,
     )
 
 
 class OnnxInferenceService:
-    """Serves exported ONNX (or PyTorch CPU fallback) traditional ML models."""
+    """Serves active approved ONNX or PyTorch CPU artifacts with checksum verification and explicit backend reporting."""
 
-    def __init__(self, onnx_path: str | Path | None = None) -> None:
+    def __init__(self, artifact_path: str | Path | None = None, store: PlatformStore | None = None) -> None:
+        self.store = store
         self._session: ort.InferenceSession | None = None
         self._torch_model: _DemandMLP | None = None
-        if onnx_path and Path(onnx_path).exists():
-            path = Path(onnx_path)
-            if path.suffix == ".onnx":
-                self._session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-            elif path.suffix == ".pt":
-                mdl = _DemandMLP(in_features=6)
-                mdl.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
-                mdl.eval()
-                self._torch_model = mdl
+        self._loaded_path: str = ""
+        self._loaded_version: str = "unregistered"
+        if artifact_path:
+            self.load_artifact(artifact_path, version="local")
 
-    def predict(self, features: list[float]) -> dict[str, Any]:
+    def load_artifact(self, artifact_path: str | Path, *, expected_checksum: str = "", version: str = "local") -> None:
+        path = Path(artifact_path)
+        if not path.exists():
+            return
+        if expected_checksum:
+            actual = compute_file_sha256(path)
+            if actual != expected_checksum:
+                raise ConflictError("artifact_checksum_mismatch", "model artifact checksum verification failed")
+        if path.suffix == ".onnx":
+            self._session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+            self._torch_model = None
+            self._loaded_path = str(path)
+            self._loaded_version = version
+        elif path.suffix == ".pt":
+            mdl = _DemandMLP(in_features=6)
+            mdl.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
+            mdl.eval()
+            self._torch_model = mdl
+            self._session = None
+            self._loaded_path = str(path)
+            self._loaded_version = version
+
+    def predict(self, features: list[float], *, tenant_id: str | None = None, model_id: str = "operational-demand-onnx") -> dict[str, Any]:
         if len(features) != 6:
             raise ValueError("expected exactly 6 operational demand features")
+
+        # Dynamically bind active approved model artifact from registry when available
+        active_version = self._loaded_version
+        if self.store is not None and tenant_id:
+            active = self.store.get_active_model(tenant_id, model_id)
+            if active is not None and active["artifact_path"] and active["artifact_path"] != self._loaded_path:
+                self.load_artifact(
+                    active["artifact_path"],
+                    expected_checksum=active["artifact_checksum"],
+                    version=active["version"],
+                )
+                active_version = active["version"]
+            elif active is not None:
+                active_version = active["version"]
+
         arr = np.asarray([features], dtype=np.float32)
         if self._session is not None:
             prob = float(self._session.run(["probability"], {"features": arr})[0][0][0])
@@ -207,11 +314,12 @@ class OnnxInferenceService:
             "high_demand_probability": round(prob, 4),
             "predicted_label": "high_demand" if prob >= 0.5 else "normal_demand",
             "backend": backend,
+            "model_version": active_version,
             "notice": "Operational scheduling forecast only; not a clinical or access-to-care decision.",
         }
 
 
-# ── PyTorch LoRA CPU Smoke Fine-Tuning (F07) ────────────────────────────────
+# ── Unit-Level CPU Linear LoRA Smoke Test (F07) ─────────────────────────────
 
 
 class _LoRALinear(nn.Module):
@@ -236,7 +344,7 @@ def run_lora_cpu_smoke_training(
     rank: int = 4,
     steps: int = 30,
 ) -> dict[str, Any]:
-    """Execute a real CPU PyTorch LoRA fine-tuning smoke run with base-vs-adapted loss comparison."""
+    """Execute a unit-level CPU PyTorch linear LoRA smoke run (full HF Transformers/PEFT SFT lives in ml/fine-tuning/sft_lora.py)."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     x_np = rng.normal(0.0, 1.0, size=(128, 32)).astype(np.float32)
@@ -272,6 +380,7 @@ def run_lora_cpu_smoke_training(
     torch.save({"lora_a": layer.lora_a.detach(), "lora_b": layer.lora_b.detach(), "rank": rank}, ckpt_path)
 
     return {
+        "training_mode": "unit_smoke_linear_lora",
         "model_id": "synthetic-clinical-lora-adapter",
         "version": f"lora-r{rank}-s{seed}",
         "hardware": "cpu",
@@ -284,18 +393,51 @@ def run_lora_cpu_smoke_training(
         "adapted_val_loss": round(adapted_val_loss, 4),
         "loss_improved": adapted_val_loss < base_val_loss,
         "checkpoint_path": str(ckpt_path),
+        "checkpoint_checksum": compute_file_sha256(ckpt_path),
     }
 
 
-# ── Model Registry, Release Gates, Promotion & Rollback (F14) ──────────────
+# ── Tenant-Aware, Fail-Closed Model Governance Service (F14, Phase 1) ───────
 
 
 class ModelGovernanceService:
-    """Enforces evaluation release gates, role-separated approval, promotion, and rollback."""
+    """Enforces fail-closed evaluation evidence, tenant isolation, independent approval identities, and atomic transitions."""
 
     def __init__(self, store: PlatformStore, policy_version: str = "policy-2026.12.1") -> None:
         self.store = store
         self.policy_version = policy_version
+
+    def record_evaluation(
+        self,
+        *,
+        actor: Actor,
+        dataset_version: str,
+        dataset_checksum: str,
+        metrics: dict[str, Any],
+        evaluation_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist immutable, versioned evaluation evidence required before model promotion."""
+        require_scope(actor, "eval.run")
+        gate_passed, failures = evaluate_release_gate_strict(metrics)
+        ev_id = evaluation_id or f"eval-{uuid.uuid4().hex[:12]}"
+        enriched_metrics = {**metrics, "gate_failures": failures}
+        evidence = self.store.record_evaluation_evidence(
+            evaluation_id=ev_id,
+            tenant_id=actor.tenant_id,
+            dataset_version=dataset_version,
+            dataset_checksum=dataset_checksum,
+            metrics=enriched_metrics,
+            gate_passed=gate_passed,
+            created_by=actor.user_id,
+        )
+        self.store.enqueue_outbox_event(
+            event_id=f"evt-eval-{uuid.uuid4().hex[:12]}",
+            topic="ai.evaluation.completed",
+            tenant_id=actor.tenant_id,
+            event_key=ev_id,
+            payload={"evaluation_id": ev_id, "dataset_version": dataset_version, "gate_passed": gate_passed},
+        )
+        return evidence
 
     def register_candidate(
         self,
@@ -307,17 +449,43 @@ class ModelGovernanceService:
         dataset_hash: str,
         code_commit: str,
         metrics: dict[str, Any],
+        evaluation_id: str | None = None,
         artifact_path: str = "",
+        artifact_checksum: str = "",
         provider: str = "local",
     ) -> dict[str, Any]:
+        """Register a tenant-scoped immutable model candidate with strict fail-closed gate validation."""
         require_scope(actor, "models.register")
-        gate_passed = (
-            float(metrics.get("groundedness", 1.0)) >= 0.90
-            and float(metrics.get("citation_accuracy", 1.0)) >= 0.95
-            and int(metrics.get("privacy_failures", 0)) == 0
-            and int(metrics.get("critical_safety_regressions", 0)) == 0
-        )
+        if not dataset_hash.strip() or not code_commit.strip():
+            raise ValidationError("missing_lineage", "dataset_hash and code_commit are required")
+
+        # Require or create immutable evaluation evidence bound to this tenant
+        if evaluation_id:
+            ev = self.store.get_evaluation_evidence(evaluation_id)
+            if ev is None:
+                raise NotFoundError("evaluation_evidence_not_found", f"evaluation evidence '{evaluation_id}' not found")
+            enforce_tenant_match(actor, ev["tenant_id"])
+            gate_passed, _ = evaluate_release_gate_strict(ev["metrics"])
+            resolved_metrics = ev["metrics"]
+            ev_id = evaluation_id
+        else:
+            gate_passed, failures = evaluate_release_gate_strict(metrics)
+            ev_id = f"eval-{uuid.uuid4().hex[:12]}"
+            resolved_metrics = {**metrics, "gate_failures": failures}
+            self.store.record_evaluation_evidence(
+                evaluation_id=ev_id,
+                tenant_id=actor.tenant_id,
+                dataset_version=f"dataset-{dataset_hash[:8]}",
+                dataset_checksum=dataset_hash,
+                metrics=resolved_metrics,
+                gate_passed=gate_passed,
+                created_by=actor.user_id,
+            )
+
+        computed_checksum = artifact_checksum or (compute_file_sha256(artifact_path) if artifact_path else "")
+
         self.store.register_model(
+            tenant_id=actor.tenant_id,
             model_id=model_id,
             version=version,
             model_type=model_type,
@@ -325,18 +493,21 @@ class ModelGovernanceService:
             provider=provider,
             dataset_hash=dataset_hash,
             code_commit=code_commit,
-            metrics=metrics,
+            evaluation_id=ev_id,
+            metrics=resolved_metrics,
             gate_passed=gate_passed,
+            registered_by=actor.user_id,
             artifact_path=artifact_path,
+            artifact_checksum=computed_checksum,
         )
         self.store.enqueue_outbox_event(
-            event_id=f"evt-mod-{hashlib.sha256(f'{model_id}:{version}'.encode()).hexdigest()[:12]}",
+            event_id=f"evt-mod-{hashlib.sha256(f'{actor.tenant_id}:{model_id}:{version}'.encode()).hexdigest()[:12]}",
             topic="ai.models.registered",
             tenant_id=actor.tenant_id,
             event_key=f"{model_id}:{version}",
-            payload={"model_id": model_id, "version": version, "gate_passed": gate_passed},
+            payload={"model_id": model_id, "version": version, "gate_passed": gate_passed, "evaluation_id": ev_id},
         )
-        model = self.store.get_model(model_id, version)
+        model = self.store.get_model(actor.tenant_id, model_id, version)
         assert model is not None
         return model
 
@@ -349,24 +520,47 @@ class ModelGovernanceService:
         target_stage: str = "active",
         correlation_id: str = "corr-promote",
     ) -> dict[str, Any]:
+        """Promote a tenant-scoped model only with passing immutable evaluation evidence and an independent approver."""
         require_scope(actor, "models.promote")
         if actor.role not in ("release_approver", "admin"):
             raise ForbiddenError("approver_role_required", "role separation requires release_approver or admin")
-        candidate = self.store.get_model(model_id, version)
+
+        candidate = self.store.get_model(actor.tenant_id, model_id, version)
         if candidate is None:
-            raise NotFoundError("model_version_not_found", f"model {model_id}:{version} not found")
-        if not candidate["gate_passed"]:
+            raise NotFoundError("model_version_not_found", f"model {model_id}:{version} not found for tenant")
+
+        # Phase 1 requirement 4: independent registration and approval identities (even for admins)
+        if candidate["registered_by"] == actor.user_id:
+            raise ForbiddenError(
+                "self_approval_prohibited",
+                "the actor who registered a model candidate cannot approve or promote it",
+            )
+
+        # Phase 1 requirements 1 & 2: re-verify immutable evaluation evidence strictly (fail-closed)
+        ev = self.store.get_evaluation_evidence(candidate["evaluation_id"])
+        if ev is None or ev["tenant_id"] != actor.tenant_id:
+            raise ConflictError("missing_evaluation_evidence", "immutable evaluation evidence is missing or cross-tenant")
+        gate_ok, failures = evaluate_release_gate_strict(ev["metrics"])
+        if not gate_ok or not candidate["gate_passed"] or not ev["gate_passed"]:
             raise ConflictError(
                 "release_gate_failed",
-                "cannot promote model that failed evaluation, privacy, or safety release gates",
+                f"cannot promote model that failed mandatory release gates: {', '.join(failures)}",
             )
-        # Demote currently active version of the same model_id to 'previous'
-        if target_stage == "active":
-            for existing in self.store.list_models(stage="active"):
-                if existing["model_id"] == model_id and existing["version"] != version:
-                    self.store.set_model_stage(model_id, existing["version"], "previous")
 
-        self.store.set_model_stage(model_id, version, target_stage, approved_by=actor.user_id)
+        # Verify immutable artifact checksum if artifact_path is present
+        if candidate["artifact_path"] and candidate["artifact_checksum"]:
+            actual = compute_file_sha256(candidate["artifact_path"])
+            if actual != candidate["artifact_checksum"]:
+                raise ConflictError("artifact_checksum_mismatch", "artifact file does not match registered SHA-256")
+
+        updated = self.store.transition_model_stage_atomic(
+            tenant_id=actor.tenant_id,
+            model_id=model_id,
+            version=version,
+            new_stage=target_stage,
+            demote_active_to="previous" if target_stage == "active" else None,
+            approved_by=actor.user_id,
+        )
         self.store.add_audit(
             correlation_id=correlation_id,
             tenant_id=actor.tenant_id,
@@ -375,10 +569,13 @@ class ModelGovernanceService:
             action="model_promoted",
             subject=f"{model_id}:{version}",
             policy_version=self.policy_version,
-            detail={"target_stage": target_stage, "dataset_hash": candidate["dataset_hash"]},
+            detail={
+                "target_stage": target_stage,
+                "evaluation_id": candidate["evaluation_id"],
+                "dataset_hash": candidate["dataset_hash"],
+                "registered_by": candidate["registered_by"],
+            },
         )
-        updated = self.store.get_model(model_id, version)
-        assert updated is not None
         return updated
 
     def rollback_model(
@@ -390,14 +587,24 @@ class ModelGovernanceService:
         reason: str,
         correlation_id: str = "corr-rollback",
     ) -> dict[str, Any]:
+        """Atomically roll back a tenant-scoped model to a prior verified version."""
         require_scope(actor, "models.rollback")
-        target = self.store.get_model(model_id, restore_version)
+        if actor.role not in ("release_approver", "admin"):
+            raise ForbiddenError("approver_role_required", "rollback requires release_approver or admin")
+        target = self.store.get_model(actor.tenant_id, model_id, restore_version)
         if target is None:
-            raise NotFoundError("model_version_not_found", f"rollback target {model_id}:{restore_version} not found")
-        for existing in self.store.list_models(stage="active"):
-            if existing["model_id"] == model_id and existing["version"] != restore_version:
-                self.store.set_model_stage(model_id, existing["version"], "rolled_back")
-        self.store.set_model_stage(model_id, restore_version, "active", approved_by=actor.user_id)
+            raise NotFoundError("model_version_not_found", f"rollback target {model_id}:{restore_version} not found for tenant")
+        if not target["gate_passed"]:
+            raise ConflictError("rollback_target_failed_gate", "cannot roll back to a version that failed release gates")
+
+        updated = self.store.transition_model_stage_atomic(
+            tenant_id=actor.tenant_id,
+            model_id=model_id,
+            version=restore_version,
+            new_stage="active",
+            demote_active_to="rolled_back",
+            approved_by=actor.user_id,
+        )
         self.store.add_audit(
             correlation_id=correlation_id,
             tenant_id=actor.tenant_id,
@@ -408,6 +615,4 @@ class ModelGovernanceService:
             policy_version=self.policy_version,
             detail={"reason": reason},
         )
-        updated = self.store.get_model(model_id, restore_version)
-        assert updated is not None
         return updated

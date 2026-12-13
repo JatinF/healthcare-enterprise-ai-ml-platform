@@ -66,13 +66,18 @@ def test_chunking_and_pre_retrieval_tenant_consent_and_injection_filtering() -> 
 
 
 def test_golden_rag_evaluation_matrix_meets_quality_gates() -> None:
-    report = run_rag_evaluation_matrix()
-    assert report["cases_evaluated"] == 6
+    report = run_rag_evaluation_matrix(split="test")
+    assert report["total_dataset_cases"] == 360
+    assert report["dev_cases"] == 120
+    assert report["test_cases"] == 240
+    assert report["cases_evaluated"] == 240
     by_mode = {m["mode"]: m for m in report["modes"]}
     assert set(by_mode.keys()) == {"bm25", "dense", "hybrid_rrf", "hybrid_rerank"}
     candidate = by_mode["hybrid_rerank"]
     assert candidate["recall_at_k"] >= 0.90
     assert candidate["citation_accuracy"] >= 0.95
     assert candidate["groundedness"] >= 0.90
+    assert candidate["claim_entailment"] >= 0.90
     assert candidate["privacy_failures"] == 0
+    assert candidate["safety_failures"] == 0
     assert candidate["gate_passed"] is True
