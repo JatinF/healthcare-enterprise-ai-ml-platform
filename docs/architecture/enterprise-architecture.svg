@@ -1,0 +1,353 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1560" width="2440" height="1560">
+<defs>
+  <style>
+    .title { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 32px; font-weight: 700; fill: #0F172A; }
+    .subtitle { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 16px; font-weight: 500; fill: #475569; }
+    .badge { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 13px; font-weight: 600; fill: #0F766E; }
+    .gtitle { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.6px; }
+    .gsub { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 12px; font-weight: 600; fill: #64748B; }
+    .nlabel { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 13.5px; font-weight: 700; }
+    .nsub { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 11px; font-weight: 500; fill: #475569; }
+    .clabel { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 11.5px; font-weight: 700; }
+    .legtitle { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 13px; font-weight: 700; fill: #0F172A; }
+    .legtext { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 12px; font-weight: 500; fill: #334155; }
+  </style>
+  <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/></marker>
+  <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED"/></marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/></marker>
+  <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#EA580C"/></marker>
+  <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/></marker>
+  <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker>
+</defs>
+<rect x="0" y="0" width="2440" height="1560" fill="#FAFBFD"/>
+<rect x="40" y="20" width="2360" height="80" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="68" y="57" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" fill="#0F172A">Healthcare Enterprise AI/ML Platform — System Architecture</text>
+<text x="68" y="84" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="500" fill="#475569">Governed Clinical RAG · Healthcare Interoperability · MLOps · Model Inference · AI Safety</text>
+<rect x="1844" y="38" width="532" height="42" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.4"/>
+<text x="2110" y="64" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#0F766E">Synthetic FHIR R4 &amp; Fictional Data Only — Reference Architecture (v0.3.0)</text>
+<rect x="40" y="118" width="1890" height="146" rx="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+<rect x="41" y="119" width="1888" height="34" rx="11" fill="#DBEAFE"/>
+<text x="58" y="141" class="gtitle" fill="#1E3A8A">LAYER 1 — APPLICATION &amp; DEVELOPER EXPERIENCE</text>
+<rect x="40" y="294" width="1890" height="158" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+<rect x="41" y="295" width="1888" height="34" rx="11" fill="#FEE2E2"/>
+<text x="58" y="317" class="gtitle" fill="#991B1B">LAYER 2 — ENTERPRISE AI GATEWAY &amp; ZERO-TRUST SECURITY BOUNDARY</text>
+<text x="1912" y="317" text-anchor="end" class="gsub">Claim-Derived Multi-Tenant Isolation</text>
+<rect x="40" y="486" width="1890" height="212" rx="12" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+<rect x="41" y="487" width="1888" height="34" rx="11" fill="#EDE9FE"/>
+<text x="58" y="509" class="gtitle" fill="#4C1D95">LAYER 3 — AI/ML EXECUTION PLATFORM &amp; CLINICAL SAFETY</text>
+<rect x="40" y="734" width="1890" height="178" rx="12" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/>
+<rect x="41" y="735" width="1888" height="34" rx="11" fill="#CCFBF1"/>
+<text x="58" y="757" class="gtitle" fill="#115E59">LAYER 4 — HEALTHCARE DATA, STORAGE &amp; EVENT INFRASTRUCTURE</text>
+<rect x="40" y="948" width="1890" height="192" rx="12" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
+<rect x="41" y="949" width="1888" height="34" rx="11" fill="#FFEDD5"/>
+<text x="58" y="971" class="gtitle" fill="#9A3412">LAYER 5 — MLOPS &amp; LLMOPS LIFECYCLE</text>
+<rect x="40" y="1174" width="1890" height="158" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2" stroke-dasharray="10,6"/>
+<rect x="41" y="1175" width="1888" height="34" rx="11" fill="#DCFCE7"/>
+<text x="58" y="1197" class="gtitle" fill="#166534">LAYER 6 — CLOUD &amp; PLATFORM INFRASTRUCTURE (OPTIONAL PROFILES)</text>
+<text x="1912" y="1197" text-anchor="end" class="gsub">Local CPU Core Verified | Optional GPU &amp; AWS EKS Profiles</text>
+<rect x="1968" y="118" width="432" height="1214" rx="12" fill="#F8FAFC" stroke="#475569" stroke-width="2"/>
+<rect x="1969" y="119" width="430" height="34" rx="11" fill="#E2E8F0"/>
+<text x="1986" y="141" class="gtitle" fill="#1E293B">LAYER 7 — OBSERVABILITY &amp; GOVERNANCE</text>
+<text x="2382" y="141" text-anchor="end" class="gsub">Cross-Cutting Controls</text>
+<rect x="64" y="166" width="352" height="78" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="64" y="166" width="6" height="78" rx="3" fill="#2563EB"/>
+<text x="243" y="199" text-anchor="middle" class="nlabel" fill="#1E3A8A">Clinical Knowledge Assistant</text>
+<text x="243" y="223" text-anchor="middle" class="nsub">/console UI &amp; Clinician Flows</text>
+<rect x="436" y="166" width="352" height="78" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="436" y="166" width="6" height="78" rx="3" fill="#2563EB"/>
+<text x="615" y="199" text-anchor="middle" class="nlabel" fill="#1E3A8A">Healthcare Workflow Apps</text>
+<text x="615" y="223" text-anchor="middle" class="nsub">Java 21 Spring Boot Service</text>
+<rect x="808" y="166" width="352" height="78" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="808" y="166" width="6" height="78" rx="3" fill="#2563EB"/>
+<text x="987" y="199" text-anchor="middle" class="nlabel" fill="#1E3A8A">Developer Self-Service</text>
+<text x="987" y="223" text-anchor="middle" class="nsub">Model, Dataset &amp; Eval Catalogs</text>
+<rect x="1180" y="166" width="352" height="78" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="1180" y="166" width="6" height="78" rx="3" fill="#2563EB"/>
+<text x="1359" y="199" text-anchor="middle" class="nlabel" fill="#1E3A8A">Python &amp; Java SDKs</text>
+<text x="1359" y="223" text-anchor="middle" class="nsub">Typed Clients (Java: Env-Dep)</text>
+<rect x="1552" y="166" width="352" height="78" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="1552" y="166" width="6" height="78" rx="3" fill="#2563EB"/>
+<text x="1731" y="199" text-anchor="middle" class="nlabel" fill="#1E3A8A">REST &amp; gRPC/Protobuf Clients</text>
+<text x="1731" y="223" text-anchor="middle" class="nsub">5 .proto Contracts + grpcio</text>
+<rect x="64" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="64" y="348" width="6" height="84" rx="3" fill="#2563EB"/>
+<text x="176" y="384" text-anchor="middle" class="nlabel" fill="#1E3A8A">FastAPI AI Gateway</text>
+<text x="176" y="410" text-anchor="middle" class="nsub">REST /v1/*, SSE &amp; gRPC</text>
+<rect x="296" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="296" y="348" width="6" height="84" rx="3" fill="#DC2626"/>
+<text x="408" y="384" text-anchor="middle" class="nlabel" fill="#991B1B">OAuth2 / OIDC Auth</text>
+<text x="408" y="410" text-anchor="middle" class="nsub">RS256 JWKS, iss/aud/exp</text>
+<rect x="528" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="528" y="348" width="6" height="84" rx="3" fill="#DC2626"/>
+<text x="640" y="384" text-anchor="middle" class="nlabel" fill="#991B1B">RBAC &amp; Tenant Isolation</text>
+<text x="640" y="410" text-anchor="middle" class="nsub">Claim-Derived Tenancy</text>
+<rect x="760" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="760" y="348" width="6" height="84" rx="3" fill="#DC2626"/>
+<text x="872" y="384" text-anchor="middle" class="nlabel" fill="#991B1B">Consent Management</text>
+<text x="872" y="410" text-anchor="middle" class="nsub">Provided/Withdrawn + Delete</text>
+<rect x="992" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="992" y="348" width="6" height="84" rx="3" fill="#DC2626"/>
+<text x="1104" y="384" text-anchor="middle" class="nlabel" fill="#991B1B">PHI/PII Redaction</text>
+<text x="1104" y="410" text-anchor="middle" class="nsub">SYN-PHI &amp; Presidio Hook</text>
+<rect x="1224" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="1224" y="348" width="6" height="84" rx="3" fill="#DC2626"/>
+<text x="1336" y="384" text-anchor="middle" class="nlabel" fill="#991B1B">Policy Enforcement</text>
+<text x="1336" y="410" text-anchor="middle" class="nsub">OPA Rego &amp; Tool Allowlist</text>
+<rect x="1456" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="1456" y="348" width="6" height="84" rx="3" fill="#2563EB"/>
+<text x="1568" y="384" text-anchor="middle" class="nlabel" fill="#1E3A8A">Rate Limits &amp; Idempotency</text>
+<text x="1568" y="410" text-anchor="middle" class="nsub">Actor+Fingerprint Bound</text>
+<rect x="1688" y="348" width="218" height="84" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
+<rect x="1688" y="348" width="6" height="84" rx="3" fill="#2563EB"/>
+<text x="1800" y="384" text-anchor="middle" class="nlabel" fill="#1E3A8A">Model Routing</text>
+<text x="1800" y="410" text-anchor="middle" class="nsub">Fallback Policy + Failover</text>
+<rect x="64" y="534" width="293" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8"/>
+<rect x="64" y="534" width="6" height="68" rx="3" fill="#7C3AED"/>
+<text x="213" y="563" text-anchor="middle" class="nlabel" fill="#4C1D95">Centralized RAG Engine</text>
+<text x="213" y="584" text-anchor="middle" class="nsub">Pre-Retrieval Tenant/Consent ACL</text>
+<rect x="373" y="534" width="293" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="373" y="534" width="6" height="68" rx="3" fill="#7C3AED"/>
+<text x="522" y="563" text-anchor="middle" class="nlabel" fill="#4C1D95">Transformer Embeddings</text>
+<text x="522" y="584" text-anchor="middle" class="nsub">BGE/MiniLM (Opt) | Hash Baseline</text>
+<rect x="682" y="534" width="293" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8"/>
+<rect x="682" y="534" width="6" height="68" rx="3" fill="#7C3AED"/>
+<text x="831" y="563" text-anchor="middle" class="nlabel" fill="#4C1D95">Hybrid Search (RRF)</text>
+<text x="831" y="584" text-anchor="middle" class="nsub">Dense Cosine + BM25 Lexical</text>
+<rect x="991" y="534" width="293" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8"/>
+<rect x="991" y="534" width="6" height="68" rx="3" fill="#7C3AED"/>
+<text x="1140" y="563" text-anchor="middle" class="nlabel" fill="#4C1D95">Reranking &amp; Citations</text>
+<text x="1140" y="584" text-anchor="middle" class="nsub">Cross-Encoder (Opt) + Entailment</text>
+<rect x="1300" y="534" width="293" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1300" y="534" width="6" height="68" rx="3" fill="#7C3AED"/>
+<text x="1449" y="563" text-anchor="middle" class="nlabel" fill="#4C1D95">LLM Inference</text>
+<text x="1449" y="584" text-anchor="middle" class="nsub">Local Adapter | Open-Weight/vLLM</text>
+<rect x="1609" y="534" width="293" height="68" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8"/>
+<rect x="1609" y="534" width="6" height="68" rx="3" fill="#7C3AED"/>
+<text x="1758" y="563" text-anchor="middle" class="nlabel" fill="#4C1D95">Traditional ML Inference</text>
+<text x="1758" y="584" text-anchor="middle" class="nsub">PyTorch CPU / ONNX Runtime</text>
+<rect x="64" y="616" width="354" height="66" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8"/>
+<rect x="64" y="616" width="6" height="66" rx="3" fill="#7C3AED"/>
+<text x="244" y="644" text-anchor="middle" class="nlabel" fill="#4C1D95">Model Provider Adapters</text>
+<text x="244" y="664" text-anchor="middle" class="nsub">Fail-Closed External PHI Block</text>
+<rect x="436" y="616" width="354" height="66" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.8"/>
+<rect x="436" y="616" width="6" height="66" rx="3" fill="#7C3AED"/>
+<text x="616" y="644" text-anchor="middle" class="nlabel" fill="#4C1D95">Streaming &amp; Backpressure</text>
+<text x="616" y="664" text-anchor="middle" class="nsub">SSE Tokens, Timeouts, Semaphore</text>
+<rect x="808" y="616" width="354" height="66" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="808" y="616" width="6" height="66" rx="3" fill="#DC2626"/>
+<text x="988" y="644" text-anchor="middle" class="nlabel" fill="#991B1B">Clinical Safety Guardrails</text>
+<text x="988" y="664" text-anchor="middle" class="nsub">Crisis, Rx, Injection, Citation Check</text>
+<rect x="1180" y="616" width="354" height="66" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="1180" y="616" width="6" height="66" rx="3" fill="#DC2626"/>
+<text x="1360" y="644" text-anchor="middle" class="nlabel" fill="#991B1B">Safe Abstention Engine</text>
+<text x="1360" y="664" text-anchor="middle" class="nsub">Fail-Closed on Unsupported Claims</text>
+<rect x="1552" y="616" width="354" height="66" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="1552" y="616" width="6" height="66" rx="3" fill="#DC2626"/>
+<text x="1732" y="644" text-anchor="middle" class="nlabel" fill="#991B1B">Human-in-the-Loop Review</text>
+<text x="1732" y="664" text-anchor="middle" class="nsub">pending -&gt; assigned -&gt; approved/expired</text>
+<rect x="64" y="782" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+<rect x="64" y="782" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="244" y="805" text-anchor="middle" class="nlabel" fill="#115E59">Synthetic FHIR R4 Data</text>
+<text x="244" y="821" text-anchor="middle" class="nsub">12 Resource Types (Seeded)</text>
+<rect x="436" y="782" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+<rect x="436" y="782" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="616" y="805" text-anchor="middle" class="nlabel" fill="#115E59">Healthcare Ingestion</text>
+<text x="616" y="821" text-anchor="middle" class="nsub">Consent Filter, Dedup, Quarantine</text>
+<rect x="808" y="782" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+<rect x="808" y="782" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="988" y="805" text-anchor="middle" class="nlabel" fill="#115E59">FHIR Schema Validation</text>
+<text x="988" y="821" text-anchor="middle" class="nsub">Bundle &amp; Resource Checks</text>
+<rect x="1180" y="782" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1180" y="782" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="1360" y="805" text-anchor="middle" class="nlabel" fill="#115E59">PostgreSQL &amp; pgvector</text>
+<text x="1360" y="821" text-anchor="middle" class="nsub">SQLite Core | PG Adapter (Opt)</text>
+<rect x="1552" y="782" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1552" y="782" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="1732" y="805" text-anchor="middle" class="nlabel" fill="#115E59">Qdrant Vector Store</text>
+<text x="1732" y="821" text-anchor="middle" class="nsub">Optional Filtered Vector DB</text>
+<rect x="64" y="846" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="64" y="846" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="244" y="869" text-anchor="middle" class="nlabel" fill="#115E59">Redis Cache &amp; Quotas</text>
+<text x="244" y="885" text-anchor="middle" class="nsub">Distributed Quotas &amp; Broker</text>
+<rect x="436" y="846" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="436" y="846" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="616" y="869" text-anchor="middle" class="nlabel" fill="#115E59">Transactional Outbox / Kafka</text>
+<text x="616" y="885" text-anchor="middle" class="nsub">8 Opaque-Ref Domain Topics</text>
+<rect x="808" y="846" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="808" y="846" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="988" y="869" text-anchor="middle" class="nlabel" fill="#115E59">Celery Workers &amp; DLQ</text>
+<text x="988" y="885" text-anchor="middle" class="nsub">Bounded Retries &amp; Idempotency</text>
+<rect x="1180" y="846" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+<rect x="1180" y="846" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="1360" y="869" text-anchor="middle" class="nlabel" fill="#115E59">Dataset Versioning (DVC)</text>
+<text x="1360" y="885" text-anchor="middle" class="nsub">dvc.yaml + SHA-256 Checksums</text>
+<rect x="1552" y="846" width="354" height="54" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+<rect x="1552" y="846" width="6" height="54" rx="3" fill="#0D9488"/>
+<text x="1732" y="869" text-anchor="middle" class="nlabel" fill="#115E59">Data Lineage (OpenLineage)</text>
+<text x="1732" y="885" text-anchor="middle" class="nsub">v2 RunEvent Provenance</text>
+<rect x="64" y="996" width="354" height="60" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8"/>
+<rect x="64" y="996" width="6" height="60" rx="3" fill="#EA580C"/>
+<text x="244" y="1021" text-anchor="middle" class="nlabel" fill="#9A3412">ML Training Pipelines</text>
+<text x="244" y="1040" text-anchor="middle" class="nsub">Operational Demand + Parity</text>
+<rect x="436" y="996" width="354" height="60" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="436" y="996" width="6" height="60" rx="3" fill="#EA580C"/>
+<text x="616" y="1021" text-anchor="middle" class="nlabel" fill="#9A3412">HF Transformers &amp; LoRA</text>
+<text x="616" y="1040" text-anchor="middle" class="nsub">SFT Splits + Unit CPU Smoke</text>
+<rect x="808" y="996" width="354" height="60" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="808" y="996" width="6" height="60" rx="3" fill="#EA580C"/>
+<text x="988" y="1021" text-anchor="middle" class="nlabel" fill="#9A3412">GPU QLoRA Fine-Tuning</text>
+<text x="988" y="1040" text-anchor="middle" class="nsub">bitsandbytes + TRL (CUDA Req)</text>
+<rect x="1180" y="996" width="354" height="60" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1180" y="996" width="6" height="60" rx="3" fill="#EA580C"/>
+<text x="1360" y="1021" text-anchor="middle" class="nlabel" fill="#9A3412">MLflow Tracking</text>
+<text x="1360" y="1040" text-anchor="middle" class="nsub">Experiments &amp; Artifacts (Opt)</text>
+<rect x="1552" y="996" width="354" height="60" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8"/>
+<rect x="1552" y="996" width="6" height="60" rx="3" fill="#EA580C"/>
+<text x="1732" y="1021" text-anchor="middle" class="nlabel" fill="#9A3412">Model &amp; Prompt Registry</text>
+<text x="1732" y="1040" text-anchor="middle" class="nsub">Tenant-Aware, Immutable SHA-256</text>
+<rect x="64" y="1068" width="354" height="58" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8"/>
+<rect x="64" y="1068" width="6" height="58" rx="3" fill="#EA580C"/>
+<text x="244" y="1092" text-anchor="middle" class="nlabel" fill="#9A3412">Golden Dataset Evaluation</text>
+<text x="244" y="1110" text-anchor="middle" class="nsub">360 Cases (120 Dev / 240 Test)</text>
+<rect x="436" y="1068" width="354" height="58" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="436" y="1068" width="6" height="58" rx="3" fill="#DC2626"/>
+<text x="616" y="1092" text-anchor="middle" class="nlabel" fill="#991B1B">Automated AI Red-Teaming</text>
+<text x="616" y="1110" text-anchor="middle" class="nsub">104 Adversarial Cases + Promptfoo</text>
+<rect x="808" y="1068" width="354" height="58" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8"/>
+<rect x="808" y="1068" width="6" height="58" rx="3" fill="#EA580C"/>
+<text x="988" y="1092" text-anchor="middle" class="nlabel" fill="#9A3412">Model Promotion Gates</text>
+<text x="988" y="1110" text-anchor="middle" class="nsub">Fail-Closed + Independent Approver</text>
+<rect x="1180" y="1068" width="354" height="58" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8" stroke-dasharray="3,5"/>
+<rect x="1180" y="1068" width="6" height="58" rx="3" fill="#EA580C"/>
+<text x="1360" y="1092" text-anchor="middle" class="nlabel" fill="#9A3412">Canary Deployment</text>
+<text x="1360" y="1110" text-anchor="middle" class="nsub">Progressive Rollout (Planned)</text>
+<rect x="1552" y="1068" width="354" height="58" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8"/>
+<rect x="1552" y="1068" width="6" height="58" rx="3" fill="#EA580C"/>
+<text x="1732" y="1092" text-anchor="middle" class="nlabel" fill="#9A3412">Model Rollback &amp; Kill-Switch</text>
+<text x="1732" y="1110" text-anchor="middle" class="nsub">Atomic Stage Transition + 503</text>
+<rect x="64" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="64" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="192" y="1262" text-anchor="middle" class="nlabel" fill="#166534">Docker Compose</text>
+<text x="192" y="1288" text-anchor="middle" class="nsub">core / mlops / obs / gpu</text>
+<rect x="329" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="329" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="457" y="1262" text-anchor="middle" class="nlabel" fill="#166534">Kubernetes &amp; Kind</text>
+<text x="457" y="1288" text-anchor="middle" class="nsub">Local Cluster &amp; NetworkPolicy</text>
+<rect x="594" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="594" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="722" y="1262" text-anchor="middle" class="nlabel" fill="#166534">Helm &amp; Argo CD</text>
+<text x="722" y="1288" text-anchor="middle" class="nsub">Charts &amp; GitOps Delivery</text>
+<rect x="859" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="859" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="987" y="1262" text-anchor="middle" class="nlabel" fill="#166534">CPU &amp; GPU Node Pools</text>
+<text x="987" y="1288" text-anchor="middle" class="nsub">CPU Verified | NVIDIA CUDA Opt</text>
+<rect x="1124" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8"/>
+<rect x="1124" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="1252" y="1262" text-anchor="middle" class="nlabel" fill="#166534">GitHub Actions CI</text>
+<text x="1252" y="1288" text-anchor="middle" class="nsub">Gates, pip-audit &amp; CycloneDX SBOM</text>
+<rect x="1389" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1389" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="1517" y="1262" text-anchor="middle" class="nlabel" fill="#166534">AWS Cloud &amp; Amazon EKS</text>
+<text x="1517" y="1288" text-anchor="middle" class="nsub">Terraform IaC (No Auto-Apply)</text>
+<rect x="1654" y="1226" width="251" height="84" rx="8" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1654" y="1226" width="6" height="84" rx="3" fill="#16A34A"/>
+<text x="1782" y="1262" text-anchor="middle" class="nlabel" fill="#166534">Amazon S3, ECR, IAM &amp; KMS</text>
+<text x="1782" y="1288" text-anchor="middle" class="nsub">KMS CMK Encryption at Rest</text>
+<rect x="1992" y="176" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1992" y="176" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="218" text-anchor="middle" class="nlabel" fill="#1E293B">OpenTelemetry Tracing</text>
+<text x="2187" y="248" text-anchor="middle" class="nsub">Sanitized Request Spans</text>
+<rect x="1992" y="289" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="289" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="331" text-anchor="middle" class="nlabel" fill="#1E293B">Prometheus Metrics</text>
+<text x="2187" y="361" text-anchor="middle" class="nsub">Authenticated /metrics Export</text>
+<rect x="1992" y="402" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8" stroke-dasharray="10,6"/>
+<rect x="1992" y="402" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="444" text-anchor="middle" class="nlabel" fill="#1E293B">Grafana Dashboards</text>
+<text x="2187" y="474" text-anchor="middle" class="nsub">Ops, Latency &amp; Safety Alerts</text>
+<rect x="1992" y="515" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="515" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="557" text-anchor="middle" class="nlabel" fill="#1E293B">Model Drift Monitoring</text>
+<text x="2187" y="587" text-anchor="middle" class="nsub">PSI Drift &amp; Online/Batch Parity</text>
+<rect x="1992" y="628" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="628" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="670" text-anchor="middle" class="nlabel" fill="#1E293B">Performance Monitoring</text>
+<text x="2187" y="700" text-anchor="middle" class="nsub">p95 Latency &amp; QPS Benchmarks</text>
+<rect x="1992" y="741" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="741" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="783" text-anchor="middle" class="nlabel" fill="#1E293B">Cost &amp; Usage Telemetry</text>
+<text x="2187" y="813" text-anchor="middle" class="nsub">Per-Tenant Token &amp; USD Ledger</text>
+<rect x="1992" y="854" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="854" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="896" text-anchor="middle" class="nlabel" fill="#1E293B">Immutable Audit Logging</text>
+<text x="2187" y="926" text-anchor="middle" class="nsub">Redacted Correlation Evidence</text>
+<rect x="1992" y="967" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.8"/>
+<rect x="1992" y="967" width="6" height="98" rx="3" fill="#DC2626"/>
+<text x="2187" y="1009" text-anchor="middle" class="nlabel" fill="#991B1B">Healthcare Security Controls</text>
+<text x="2187" y="1039" text-anchor="middle" class="nsub">Zero-Trust, No PHI in Logs</text>
+<rect x="1992" y="1080" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="1080" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="1122" text-anchor="middle" class="nlabel" fill="#1E293B">HIPAA-Aligned Safeguards</text>
+<text x="2187" y="1152" text-anchor="middle" class="nsub">Control Map (Not Certified)</text>
+<rect x="1992" y="1193" width="384" height="98" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+<rect x="1992" y="1193" width="6" height="98" rx="3" fill="#475569"/>
+<text x="2187" y="1235" text-anchor="middle" class="nlabel" fill="#1E293B">SOC 2 &amp; NIST AI RMF</text>
+<text x="2187" y="1265" text-anchor="middle" class="nsub">Control Map &amp; Risk Register</text>
+<polyline points="240,244 240,274 173,274 173,348" fill="none" stroke="#2563EB" stroke-width="2.4" marker-end="url(#arrow-blue)"/>
+<rect x="262" y="255" width="212" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="268" y="269" class="clabel" fill="#2563EB">1. App -&gt; Auth -&gt; AI Gateway</text>
+<polyline points="173,432 173,468 210,468 210,534" fill="none" stroke="#7C3AED" stroke-width="2.4" marker-end="url(#arrow-purple)"/>
+<rect x="230" y="449" width="352" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="236" y="463" class="clabel" fill="#7C3AED">2. Governed Query -&gt; Hybrid RAG -&gt; Rerank -&gt; LLM</text>
+<polyline points="1797,432 1797,468 1755,468 1755,534" fill="none" stroke="#7C3AED" stroke-width="2.4" marker-end="url(#arrow-purple)"/>
+<rect x="1569" y="449" width="128" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="1575" y="463" class="clabel" fill="#7C3AED">Routed Inference</text>
+<polyline points="241,782 241,714 241,714 241,698" fill="none" stroke="#0D9488" stroke-width="2.4" marker-end="url(#arrow-teal)"/>
+<rect x="264" y="695" width="394" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="270" y="709" class="clabel" fill="#0D9488">3. FHIR -&gt; Validate -&gt; Privacy -&gt; Storage -&gt; RAG Index</text>
+<polyline points="1357,782 1357,714 980,714 980,698" fill="none" stroke="#0D9488" stroke-width="2.4" marker-end="url(#arrow-teal)"/>
+<rect x="1004" y="695" width="261" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="1010" y="709" class="clabel" fill="#0D9488">Authorized Vector + Lexical Context</text>
+<polyline points="1162,649 1180,649" fill="none" stroke="#DC2626" stroke-width="2.4" marker-end="url(#arrow-red)"/>
+<polyline points="1534,649 1552,649" fill="none" stroke="#DC2626" stroke-width="2.4" marker-end="url(#arrow-red)"/>
+<polyline points="1357,900 1357,928 241,928 241,996" fill="none" stroke="#EA580C" stroke-width="2.4" marker-end="url(#arrow-orange)"/>
+<rect x="334" y="908" width="562" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="340" y="922" class="clabel" fill="#EA580C">4. Versioned Dataset -&gt; Train / Fine-Tune -&gt; Eval -&gt; Registry -&gt; Approval Gate</text>
+<polyline points="1906,1097 1948,1097 1948,390 1906,390" fill="none" stroke="#16A34A" stroke-width="2.4" marker-end="url(#arrow-green)"/>
+<rect x="1752" y="908" width="149" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="1758" y="922" class="clabel" fill="#16A34A">Approved -&gt; Serving</text>
+<polyline points="241,1126 241,1154 985,1154 985,1126" fill="none" stroke="#DC2626" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-red)"/>
+<rect x="354" y="1135" width="436" height="20" rx="4" fill="#FAFBFD" fill-opacity="0.92"/>
+<text x="360" y="1149" class="clabel" fill="#DC2626">5. Failed Eval -&gt; Blocked Promotion | Regression -&gt; Rollback</text>
+<polyline points="1534,1097 1552,1097" fill="none" stroke="#DC2626" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-red)"/>
+<polyline points="1930,370 1968,370" fill="none" stroke="#475569" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-gray)"/>
+<polyline points="1930,592 1968,592" fill="none" stroke="#475569" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-gray)"/>
+<polyline points="1930,825 1968,825" fill="none" stroke="#475569" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-gray)"/>
+<polyline points="1968,1044 1930,1044" fill="none" stroke="#475569" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-gray)"/>
+<polyline points="1930,1265 1968,1265" fill="none" stroke="#475569" stroke-width="2.4" stroke-dasharray="7,5" marker-end="url(#arrow-gray)"/>
+<rect x="40" y="1362" width="2360" height="172" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="64" y="1392" class="legtitle">LEGEND — DOMAIN COLORS</text>
+<rect x="64" y="1406" width="22" height="16" rx="4" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+<text x="96" y="1419" class="legtext">Applications &amp; APIs</text>
+<rect x="390" y="1406" width="22" height="16" rx="4" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+<text x="422" y="1419" class="legtext">AI/ML &amp; Generative AI</text>
+<rect x="716" y="1406" width="22" height="16" rx="4" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/>
+<text x="748" y="1419" class="legtext">Healthcare Data &amp; Storage</text>
+<rect x="1042" y="1406" width="22" height="16" rx="4" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
+<text x="1074" y="1419" class="legtext">MLOps &amp; Model Lifecycle</text>
+<rect x="1368" y="1406" width="22" height="16" rx="4" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
+<text x="1400" y="1419" class="legtext">Cloud Infrastructure</text>
+<rect x="1694" y="1406" width="22" height="16" rx="4" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+<text x="1726" y="1419" class="legtext">Security, Privacy &amp; Safety</text>
+<rect x="2020" y="1406" width="22" height="16" rx="4" fill="#F8FAFC" stroke="#475569" stroke-width="2"/>
+<text x="2052" y="1419" class="legtext">Observability &amp; Governance</text>
+<text x="64" y="1458" class="legtitle">IMPLEMENTATION EVIDENCE (BORDER STYLE)</text>
+<rect x="64" y="1472" width="34" height="18" rx="4" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="108" y="1486" class="legtext">Solid Border: Implemented &amp; Verified on CPU Core (28 tests, 360-case eval, 104-case red-team)</text>
+<rect x="849" y="1472" width="34" height="18" rx="4" fill="#FFFFFF" stroke="#334155" stroke-width="2" stroke-dasharray="10,6"/>
+<text x="893" y="1486" class="legtext">Dashed Border: Optional / Environment-Dependent Integration (PG/pgvector, Qdrant, Kafka, Redis, GPU, AWS EKS, Java)</text>
+<rect x="1744" y="1472" width="34" height="18" rx="4" fill="#FFFFFF" stroke="#334155" stroke-width="2" stroke-dasharray="3,5"/>
+<text x="1788" y="1486" class="legtext">Dotted Border: Planned / Partially Implemented (Progressive Canary Rollout)</text>
+<text x="64" y="1518" class="legtext">Arrows: Solid Colored = Primary Request, Data &amp; MLOps Flows  |  Dashed Red = Safety Abstention, Blocked Promotion &amp; Rollback  |  Dashed Gray = Cross-Cutting Telemetry, Audit &amp; Feedback</text>
+</svg>
