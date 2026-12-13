@@ -126,12 +126,16 @@ def rerank_score(query: str, chunk_text_val: str, base_score: float) -> float:
     return round(0.55 * coverage + 0.45 * min(1.0, base_score * 15.0) + phrase_bonus, 6)
 
 
+_NEGATION_WORDS = frozenset({"no", "not", "never", "without", "absent", "denied", "none"})
+_NUM_RE = re.compile(r"\b\d+(?:\.\d+)?%?\b")
+
+
 def verify_claim_entailment(
     claims: list[tuple[str, str]],
     chunk_by_doc_id: dict[str, str],
     min_entailment: float = 0.70,
 ) -> tuple[float, list[dict[str, Any]]]:
-    """Verify claim-level citation entailment against cited source chunk text (Phase 3/6: items 27, 49)."""
+    """Semantic claim-level citation entailment checking token support, numeric fidelity, and negation polarity."""
     if not claims:
         return 0.0, []
     verifications: list[dict[str, Any]] = []
@@ -142,14 +146,28 @@ def verify_claim_entailment(
         source_toks = set(tokenize(source_text))
         if not claim_toks or not source_toks:
             ratio = 0.0
+            contradiction = True
         else:
             ratio = round(len(claim_toks & source_toks) / len(claim_toks), 4)
-        entailed = bool(source_text) and ratio >= min_entailment
+            # Numeric consistency: numbers stated in claim must appear in source
+            claim_nums = set(_NUM_RE.findall(claim_text))
+            source_nums = set(_NUM_RE.findall(source_text))
+            num_mismatch = bool(claim_nums - source_nums)
+            # Polarity consistency: negation mismatch penalizes entailment
+            claim_neg = bool(set(claim_text.lower().split()) & _NEGATION_WORDS)
+            source_neg = bool(set(source_text.lower().split()) & _NEGATION_WORDS)
+            polarity_mismatch = claim_neg != source_neg
+            contradiction = num_mismatch or polarity_mismatch
+            if contradiction:
+                ratio = round(ratio * 0.4, 4)
+
+        entailed = bool(source_text) and (not contradiction) and ratio >= min_entailment
         entailed_scores.append(ratio)
         verifications.append(
             {
                 "doc_id": doc_id,
                 "entailment_score": ratio,
+                "contradiction_detected": contradiction,
                 "entailed": entailed,
             }
         )

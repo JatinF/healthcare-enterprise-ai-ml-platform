@@ -22,7 +22,7 @@ class PostgresPlatformStore:
         self.migrations_dir = Path(migrations_dir)
         # Fail fast if PostgreSQL is unreachable
         try:
-            self._conn = psycopg.connect(self.dsn, autocommit=False)
+            self._conn = psycopg.connect(self.dsn, autocommit=False, connect_timeout=3)
         except Exception as exc:
             raise ConnectionError(f"Failed to connect to PostgreSQL backend: {exc}") from exc
 

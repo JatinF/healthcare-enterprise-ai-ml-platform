@@ -415,8 +415,13 @@ class ModelGovernanceService:
         dataset_checksum: str,
         metrics: dict[str, Any],
         evaluation_id: str | None = None,
+        model_id: str = "",
+        model_version: str = "",
+        artifact_checksum: str = "",
+        code_commit: str = "",
+        ttl_seconds: int = 86400 * 7,
     ) -> dict[str, Any]:
-        """Persist immutable, versioned evaluation evidence required before model promotion."""
+        """Persist immutable, versioned evaluation evidence bound to model version, artifact SHA-256, commit, and TTL."""
         require_scope(actor, "eval.run")
         gate_passed, failures = evaluate_release_gate_strict(metrics)
         ev_id = evaluation_id or f"eval-{uuid.uuid4().hex[:12]}"
@@ -424,11 +429,16 @@ class ModelGovernanceService:
         evidence = self.store.record_evaluation_evidence(
             evaluation_id=ev_id,
             tenant_id=actor.tenant_id,
+            model_id=model_id,
+            model_version=model_version,
+            artifact_checksum=artifact_checksum,
+            code_commit=code_commit,
             dataset_version=dataset_version,
             dataset_checksum=dataset_checksum,
             metrics=enriched_metrics,
             gate_passed=gate_passed,
             created_by=actor.user_id,
+            ttl_seconds=ttl_seconds,
         )
         self.store.enqueue_outbox_event(
             event_id=f"evt-eval-{uuid.uuid4().hex[:12]}",
@@ -448,18 +458,20 @@ class ModelGovernanceService:
         model_type: str,
         dataset_hash: str,
         code_commit: str,
-        metrics: dict[str, Any],
+        metrics: dict[str, Any] | None = None,
         evaluation_id: str | None = None,
         artifact_path: str = "",
         artifact_checksum: str = "",
         provider: str = "local",
+        require_pre_recorded_evidence: bool = False,
     ) -> dict[str, Any]:
-        """Register a tenant-scoped immutable model candidate with strict fail-closed gate validation."""
+        """Register a tenant-scoped immutable model candidate with strict evidence binding."""
         require_scope(actor, "models.register")
         if not dataset_hash.strip() or not code_commit.strip():
             raise ValidationError("missing_lineage", "dataset_hash and code_commit are required")
 
-        # Require or create immutable evaluation evidence bound to this tenant
+        computed_checksum = artifact_checksum or (compute_file_sha256(artifact_path) if artifact_path else "")
+
         if evaluation_id:
             ev = self.store.get_evaluation_evidence(evaluation_id)
             if ev is None:
@@ -469,20 +481,28 @@ class ModelGovernanceService:
             resolved_metrics = ev["metrics"]
             ev_id = evaluation_id
         else:
-            gate_passed, failures = evaluate_release_gate_strict(metrics)
+            if require_pre_recorded_evidence:
+                raise ValidationError(
+                    "evaluation_id_required",
+                    "arbitrary caller-supplied metrics cannot authorize registration; provide a recorded evaluation_id",
+                )
+            raw_metrics = metrics or {}
+            gate_passed, failures = evaluate_release_gate_strict(raw_metrics)
             ev_id = f"eval-{uuid.uuid4().hex[:12]}"
-            resolved_metrics = {**metrics, "gate_failures": failures}
+            resolved_metrics = {**raw_metrics, "gate_failures": failures}
             self.store.record_evaluation_evidence(
                 evaluation_id=ev_id,
                 tenant_id=actor.tenant_id,
+                model_id=model_id,
+                model_version=version,
+                artifact_checksum=computed_checksum,
+                code_commit=code_commit,
                 dataset_version=f"dataset-{dataset_hash[:8]}",
                 dataset_checksum=dataset_hash,
                 metrics=resolved_metrics,
                 gate_passed=gate_passed,
                 created_by=actor.user_id,
             )
-
-        computed_checksum = artifact_checksum or (compute_file_sha256(artifact_path) if artifact_path else "")
 
         self.store.register_model(
             tenant_id=actor.tenant_id,
@@ -519,8 +539,11 @@ class ModelGovernanceService:
         version: str,
         target_stage: str = "active",
         correlation_id: str = "corr-promote",
+        require_verified_artifact: bool = False,
     ) -> dict[str, Any]:
-        """Promote a tenant-scoped model only with passing immutable evaluation evidence and an independent approver."""
+        """Promote a tenant-scoped model only with fresh, matching immutable evaluation evidence and an independent approver."""
+        import time as _time
+
         require_scope(actor, "models.promote")
         if actor.role not in ("release_approver", "admin"):
             raise ForbiddenError("approver_role_required", "role separation requires release_approver or admin")
@@ -529,17 +552,32 @@ class ModelGovernanceService:
         if candidate is None:
             raise NotFoundError("model_version_not_found", f"model {model_id}:{version} not found for tenant")
 
-        # Phase 1 requirement 4: independent registration and approval identities (even for admins)
         if candidate["registered_by"] == actor.user_id:
             raise ForbiddenError(
                 "self_approval_prohibited",
                 "the actor who registered a model candidate cannot approve or promote it",
             )
 
-        # Phase 1 requirements 1 & 2: re-verify immutable evaluation evidence strictly (fail-closed)
         ev = self.store.get_evaluation_evidence(candidate["evaluation_id"])
         if ev is None or ev["tenant_id"] != actor.tenant_id:
             raise ConflictError("missing_evaluation_evidence", "immutable evaluation evidence is missing or cross-tenant")
+
+        # Staleness check
+        if ev["expires_at"] and _time.time() > float(ev["expires_at"]):
+            raise ConflictError("stale_evaluation_evidence", "evaluation evidence has expired and must be rerun")
+
+        # Consistency checks binding evidence to model_id, version, dataset_hash, code_commit, artifact_checksum
+        if ev["model_id"] and ev["model_id"] != model_id:
+            raise ConflictError("inconsistent_evaluation_evidence", "evaluation evidence model_id mismatch")
+        if ev["model_version"] and ev["model_version"] != version:
+            raise ConflictError("inconsistent_evaluation_evidence", "evaluation evidence model_version mismatch")
+        if ev["dataset_checksum"] and ev["dataset_checksum"] != candidate["dataset_hash"]:
+            raise ConflictError("inconsistent_evaluation_evidence", "evaluation evidence dataset_checksum mismatch")
+        if ev["code_commit"] and ev["code_commit"] != candidate["code_commit"]:
+            raise ConflictError("inconsistent_evaluation_evidence", "evaluation evidence code_commit mismatch")
+        if ev["artifact_checksum"] and candidate["artifact_checksum"] and ev["artifact_checksum"] != candidate["artifact_checksum"]:
+            raise ConflictError("inconsistent_evaluation_evidence", "evaluation evidence artifact_checksum mismatch")
+
         gate_ok, failures = evaluate_release_gate_strict(ev["metrics"])
         if not gate_ok or not candidate["gate_passed"] or not ev["gate_passed"]:
             raise ConflictError(
@@ -547,7 +585,9 @@ class ModelGovernanceService:
                 f"cannot promote model that failed mandatory release gates: {', '.join(failures)}",
             )
 
-        # Verify immutable artifact checksum if artifact_path is present
+        if require_verified_artifact and (not candidate["artifact_path"] or not candidate["artifact_checksum"]):
+            raise ConflictError("verified_artifact_required", "deployable model version requires a verified artifact and SHA-256")
+
         if candidate["artifact_path"] and candidate["artifact_checksum"]:
             actual = compute_file_sha256(candidate["artifact_path"])
             if actual != candidate["artifact_checksum"]:
@@ -587,7 +627,7 @@ class ModelGovernanceService:
         reason: str,
         correlation_id: str = "corr-rollback",
     ) -> dict[str, Any]:
-        """Atomically roll back a tenant-scoped model to a prior verified version."""
+        """Atomically roll back a tenant-scoped model after verifying target gate status and artifact integrity."""
         require_scope(actor, "models.rollback")
         if actor.role not in ("release_approver", "admin"):
             raise ForbiddenError("approver_role_required", "rollback requires release_approver or admin")
@@ -596,6 +636,10 @@ class ModelGovernanceService:
             raise NotFoundError("model_version_not_found", f"rollback target {model_id}:{restore_version} not found for tenant")
         if not target["gate_passed"]:
             raise ConflictError("rollback_target_failed_gate", "cannot roll back to a version that failed release gates")
+        if target["artifact_path"] and target["artifact_checksum"]:
+            actual = compute_file_sha256(target["artifact_path"])
+            if actual != target["artifact_checksum"]:
+                raise ConflictError("artifact_checksum_mismatch", "rollback target artifact does not match registered SHA-256")
 
         updated = self.store.transition_model_stage_atomic(
             tenant_id=actor.tenant_id,

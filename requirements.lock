@@ -1,0 +1,20 @@
+# Reproducible pinned dependency lockfile (Python 3.12.10)
+fastapi==0.150.0
+uvicorn==0.54.0
+pydantic==2.14.1
+pydantic-settings==2.16.4
+httpx==0.27.2
+numpy==2.5.4
+PyYAML==6.0.2
+prometheus-client==0.26.0
+PyJWT==2.10.1
+cryptography==45.0.2
+python-dotenv==1.2.4
+grpcio==1.71.0
+protobuf==5.29.4
+psycopg==3.3.6
+torch==2.14.1
+onnxruntime==1.20.1
+pytest==9.1.1
+pytest-cov==7.1.0
+ruff==0.17.6

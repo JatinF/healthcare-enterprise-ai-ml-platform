@@ -158,12 +158,17 @@ CREATE TABLE IF NOT EXISTS dead_letters (
 CREATE TABLE IF NOT EXISTS evaluation_evidence (
     evaluation_id TEXT PRIMARY KEY,
     tenant_id TEXT NOT NULL,
+    model_id TEXT NOT NULL DEFAULT '',
+    model_version TEXT NOT NULL DEFAULT '',
+    artifact_checksum TEXT NOT NULL DEFAULT '',
+    code_commit TEXT NOT NULL DEFAULT '',
     dataset_version TEXT NOT NULL,
     dataset_checksum TEXT NOT NULL,
     metrics_json TEXT NOT NULL,
     gate_passed INTEGER NOT NULL,
     evidence_checksum TEXT NOT NULL,
     created_by TEXT NOT NULL,
+    expires_at REAL NOT NULL DEFAULT 0,
     created_at REAL NOT NULL
 );
 
@@ -972,12 +977,23 @@ class PlatformStore:
         metrics: dict[str, Any],
         gate_passed: bool,
         created_by: str,
+        model_id: str = "",
+        model_version: str = "",
+        artifact_checksum: str = "",
+        code_commit: str = "",
+        ttl_seconds: int = 86400 * 7,
     ) -> dict[str, Any]:
-        """Persist immutable versioned evaluation evidence; refuses overwrite if evaluation_id exists."""
+        """Persist immutable versioned evaluation evidence bound to model version, artifact SHA-256, commit, and TTL."""
+        now = time.time()
+        expires_at = now + ttl_seconds
         canonical = json.dumps(
             {
                 "evaluation_id": evaluation_id,
                 "tenant_id": tenant_id,
+                "model_id": model_id,
+                "model_version": model_version,
+                "artifact_checksum": artifact_checksum,
+                "code_commit": code_commit,
                 "dataset_version": dataset_version,
                 "dataset_checksum": dataset_checksum,
                 "metrics": metrics,
@@ -987,7 +1003,6 @@ class PlatformStore:
             separators=(",", ":"),
         )
         evidence_checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        now = time.time()
         with self._lock:
             existing = self._conn.execute(
                 "SELECT evaluation_id FROM evaluation_evidence WHERE evaluation_id = ?", (evaluation_id,)
@@ -997,19 +1012,25 @@ class PlatformStore:
             self._conn.execute(
                 """
                 INSERT INTO evaluation_evidence
-                (evaluation_id, tenant_id, dataset_version, dataset_checksum, metrics_json,
-                 gate_passed, evidence_checksum, created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (evaluation_id, tenant_id, model_id, model_version, artifact_checksum, code_commit,
+                 dataset_version, dataset_checksum, metrics_json, gate_passed, evidence_checksum,
+                 created_by, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     evaluation_id,
                     tenant_id,
+                    model_id,
+                    model_version,
+                    artifact_checksum,
+                    code_commit,
                     dataset_version,
                     dataset_checksum,
                     json.dumps(metrics, sort_keys=True),
                     int(gate_passed),
                     evidence_checksum,
                     created_by,
+                    expires_at,
                     now,
                 ),
             )
@@ -1027,12 +1048,17 @@ class PlatformStore:
         return {
             "evaluation_id": r["evaluation_id"],
             "tenant_id": r["tenant_id"],
+            "model_id": r["model_id"],
+            "model_version": r["model_version"],
+            "artifact_checksum": r["artifact_checksum"],
+            "code_commit": r["code_commit"],
             "dataset_version": r["dataset_version"],
             "dataset_checksum": r["dataset_checksum"],
             "metrics": json.loads(r["metrics_json"]),
             "gate_passed": bool(r["gate_passed"]),
             "evidence_checksum": r["evidence_checksum"],
             "created_by": r["created_by"],
+            "expires_at": r["expires_at"],
             "created_at": r["created_at"],
         }
 
@@ -1428,3 +1454,12 @@ class PlatformStore:
 
 
 Store = PlatformStore
+
+
+def create_store(database_url: str) -> Any:
+    """Unified persistence factory supporting SQLite and PostgreSQL+pgvector without silent fallback."""
+    if database_url.startswith(("postgresql://", "postgres://")):
+        from healthcare_enterprise.postgres_store import PostgresPlatformStore
+
+        return PostgresPlatformStore(database_url)
+    return PlatformStore(database_url)

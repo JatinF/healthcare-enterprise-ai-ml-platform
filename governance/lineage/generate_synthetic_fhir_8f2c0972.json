@@ -1,0 +1,24 @@
+{
+  "eventType": "COMPLETE",
+  "eventTime": "2026-12-13T20:04:32.633062+00:00",
+  "run": {
+    "runId": "8f2c0972-c5e9-4d34-b5e6-4bcce624056e"
+  },
+  "job": {
+    "namespace": "healthcare-enterprise-ai-ml-platform",
+    "name": "generate_synthetic_fhir"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "northbridge_fhir_bundle",
+      "checksum": "cecdcd9571dc81be53ca3b59df719d481b4df195a2b26671985973e72bf90209"
+    },
+    {
+      "name": "southline_fhir_bundle",
+      "checksum": "3ca4bfb77c00ebf63ec12ed52b288435de533463ce992a9194a97929060a3bde"
+    }
+  ],
+  "producer": "https://github.com/JatinF/healthcare-enterprise-ai-ml-platform",
+  "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/RunEvent"
+}

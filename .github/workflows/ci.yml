@@ -49,10 +49,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Dependency vulnerability scan and SBOM generation
+      - name: Dependency vulnerability scan (strict policy) and SBOM generation
         run: |
           pip install -e . pip-audit cyclonedx-bom
-          pip-audit --desc || true
+          pip-audit --strict --desc
           cyclonedx-py environment -o sbom.cdx.json
       - name: Upload CycloneDX SBOM artifact
         uses: actions/upload-artifact@v4

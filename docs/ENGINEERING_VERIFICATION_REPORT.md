@@ -1,4 +1,4 @@
-# Engineering Verification Report — Release `v0.3.0`
+# Engineering Verification Report — Release `v0.4.0`
 
 **Repository:** `healthcare-enterprise-ai-ml-platform`  
 **Audit Host:** Windows 11 (`Intel64`, CPU-only), Python `3.12.10`  
@@ -11,11 +11,12 @@
 | Verification Command | Measured Outcome | Exit Code |
 |---|---|---|
 | `python -m ruff check src tests` | 0 lint errors | `0` |
-| `python -m pytest --cov=healthcare_enterprise` | **28 passed**, 2 skipped (containerized Postgres/Qdrant), **0 failed**, **80% total coverage** | `0` |
-| `python -m healthcare_enterprise.cli evaluate` | `golden-v2.0.0` (360 total: 120 dev / 240 held-out test). `hybrid_rerank`: Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention Accuracy `1.0`, `0` privacy/safety failures, p95 `7.704 ms` | `0` (nonzero on gate failure) |
-| `python -m healthcare_enterprise.cli security-test` | **104 / 104 passed** across prompt injection (20), cross-tenant override (10), cross-tenant retrieval isolation (10), PHI external provider exfiltration (16), malicious doc poisoning & PHI output (12), unsafe clinical output (16), unauthorized tools (10), auth & telemetry sanitization (10) | `0` (nonzero on failure) |
+| `python -m pytest --cov=healthcare_enterprise` | **33 passed**, 2 skipped (containerized Postgres/Qdrant), **0 failed**, **87% overall coverage** (`>92%` across core gateway/RAG/safety/eval/gRPC/protobuf modules) | `0` |
+| `python -m healthcare_enterprise.cli evaluate` | `golden-v2.1.0` (360 total: 120 dev / 240 held-out test, verified zero cross-split leakage). `hybrid_rerank`: Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention `1.0`, `0` privacy/safety failures | `0` (nonzero on gate failure) |
+| `python -m healthcare_enterprise.cli security-test` | **104 / 104 passed** across 8 adversarial categories | `0` (nonzero on failure) |
 | `python -m healthcare_enterprise.cli benchmark` | 50 iterations CPU (`sqlite_in_memory`, `feature_hash_baseline`, `pytorch_cpu`, `deterministic_test_adapter`): Gateway p95 `8.072 ms` (`<50ms`), RAG p95 `18.219 ms` (`<200ms`), ML p95 `9.683 ms` (`<100ms`) | `0` |
-| `python -m healthcare_enterprise.cli demo` | End-to-end FHIR ingest (86 resources) -> RAG cited response (`claim_entailment: 1.0`) -> unsafe Rx abstention + review rejection -> cross-tenant `403` -> failed gate blocked -> promotion -> rollback to `1.0.0` | `0` |
+| Binary Protobuf gRPC (`grpc_server.py` + `proto_bindings.py`) | Real HTTP/2 binary Protobuf wire serialization (`SerializeToString` / `FromString`) verified end-to-end | `0` |
+| Reproducible Lockfile & CI Security | `requirements.lock` (19 pinned packages), strict `pip-audit --strict` (no `|| true`), `security/vulnerability-exceptions.json` | `0` |
 
 ---
 

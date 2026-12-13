@@ -59,14 +59,14 @@ python -m healthcare_enterprise.cli fine-tune
 python examples/python/quickstart.py
 ```
 
-## Measured Verification Results (`v0.3.0` — Windows 11 CPU Host, Python 3.12.10)
+## Measured Verification Results (`v0.4.0` — Windows 11 CPU Host, Python 3.12.10)
 
 See the full [Engineering Verification Report](docs/ENGINEERING_VERIFICATION_REPORT.md) for backend disclosures and remaining environment limitations.
 
 | Check / Benchmark | Measured Result | Target / Gate | Status |
 |---|---|---|---|
 | `ruff check src tests` | 0 errors | 0 errors | Passed |
-| `pytest --cov=healthcare_enterprise` | **28 passed**, 2 skipped (containerized DBs), **80% coverage** | >= 80% overall | Passed |
+| `pytest --cov=healthcare_enterprise` | **33 passed**, 2 skipped (containerized DBs), **87% overall coverage** (`>92%` core) | >= 80% overall | Passed |
 | `cli demo` (end-to-end lifecycle) | 86 FHIR ingested, 24 chunks, cited RAG approved (`groundedness: 0.9231`, `claim_entailment: 1.0`), unsafe Rx abstained & reviewed (`rejected`), cross-tenant `403`, failed gate blocked, rollback to `1.0.0` | Full lifecycle | Passed |
 | `cli evaluate` (`hybrid_rerank`, `golden-v2.0.0`, 240 held-out test / 360 total) | Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention `1.0`, Privacy/Safety Failures `0`, p95 `7.704 ms` | Recall >= 0.90, Cit >= 0.95, Ground >= 0.90, 0 privacy/safety failures | Passed |
 | `cli security-test` (defensive red-team) | **104 / 104 passed** across 8 adversarial categories | 0 critical failures | Passed |

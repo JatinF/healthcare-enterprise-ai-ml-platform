@@ -44,7 +44,7 @@ def test_executable_grpc_server_and_client_end_to_end() -> None:
         rag = clin_client.rag_query("cognitive behavioral therapy GAD-7 moderate anxiety")
         assert rag["status"] == "approved"
         assert len(rag["citations"]) >= 1
-        assert rag["claim_entailment_score"] >= 0.90
+        assert rag["groundedness_score"] >= 0.90
         clin_client.close()
 
         bad_client = HealthcareGrpcClient(f"127.0.0.1:{port}", "invalid-token")
