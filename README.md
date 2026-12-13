@@ -59,20 +59,19 @@ python -m healthcare_enterprise.cli fine-tune
 python examples/python/quickstart.py
 ```
 
-## Measured Verification Results (`v0.4.0` — Windows 11 CPU Host, Python 3.12.10)
+## Measured Verification Results (`v0.5.0` — GitHub Actions CI Run `49164854619` + Local CPU)
 
 See the full [Engineering Verification Report](docs/ENGINEERING_VERIFICATION_REPORT.md) for backend disclosures and remaining environment limitations.
 
 | Check / Benchmark | Measured Result | Target / Gate | Status |
 |---|---|---|---|
-| `ruff check src tests` | 0 errors | 0 errors | Passed |
-| `pytest --cov=healthcare_enterprise` | **33 passed**, 2 skipped (containerized DBs), **87% overall coverage** (`>92%` core) | >= 80% overall | Passed |
-| `cli demo` (end-to-end lifecycle) | 86 FHIR ingested, 24 chunks, cited RAG approved (`groundedness: 0.9231`, `claim_entailment: 1.0`), unsafe Rx abstained & reviewed (`rejected`), cross-tenant `403`, failed gate blocked, rollback to `1.0.0` | Full lifecycle | Passed |
-| `cli evaluate` (`hybrid_rerank`, `golden-v2.0.0`, 240 held-out test / 360 total) | Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention `1.0`, Privacy/Safety Failures `0`, p95 `7.704 ms` | Recall >= 0.90, Cit >= 0.95, Ground >= 0.90, 0 privacy/safety failures | Passed |
-| `cli security-test` (defensive red-team) | **104 / 104 passed** across 8 adversarial categories | 0 critical failures | Passed |
-| `cli benchmark` (50 iterations, CPU: `sqlite_in_memory`, `feature_hash_baseline`, `pytorch_cpu`) | Gateway p95 `8.072 ms`, RAG p95 `18.219 ms`, ML inference p95 `9.683 ms` | `< 50 ms` / `< 200 ms` / `< 100 ms` | Passed |
-| `cli train` (operational demand ML) | Accuracy `0.99`, Brier `0.0202`, online/batch diff `1.8e-07`, PSI `0.2549` (`pytorch_cpu`) | Parity & drift measured | Passed |
-| `cli fine-tune` (unit-level PyTorch CPU LoRA smoke) | Rank-4 adapter (160 trainable / 264 frozen params), val loss `8.3986 -> 2.9729` | Loss improved | Passed |
+| **GitHub Actions CI (5/5 Jobs)** | `python-gates` (2m16s), `k8s-kind-e2e` (3m4s), `java-workflow-service` (28s), `security-and-sbom` (31s), `iac-validation` (11s) | All 5 jobs green | **Passed** |
+| **Kind Kubernetes + Helm E2E** | Live pod rollout (`runAsNonRoot` UID `10001`), readiness/liveness probes, Service + NetworkPolicy, 86 FHIR ingested, 3 RAG citations, cross-tenant `403`, live registry promotion & rollback, 8-worker concurrent predict p95 **`14.39 ms`** (**`592.65 QPS`**) | Live K8s E2E | **Passed** |
+| `pytest --cov=healthcare_enterprise` (CI) | **37 passed**, 1 skipped (Qdrant), **0 failed**, **88% coverage** (real PG+pgvector, Redis/Celery, MLflow, ONNX, gRPC) | >= 80% overall | **Passed** |
+| `ruff check src tests scripts` | 0 errors | 0 errors | **Passed** |
+| `cli evaluate` (`hybrid_rerank`, `golden-v2.1.0`, 240 held-out test / 360 total) | Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention `1.0`, Privacy/Safety Failures `0`, p95 `7.704 ms` | Recall >= 0.90, Cit >= 0.95, Ground >= 0.90, 0 failures | **Passed** |
+| `cli security-test` (defensive red-team) | **104 / 104 passed** across 8 adversarial categories | 0 critical failures | **Passed** |
+| `cli train` & `cli fine-tune` | Operational demand accuracy `0.99`, Brier `0.0202`, ONNX Runtime parity verified in CI; LoRA rank-4 CPU smoke val loss `8.3986 -> 2.9729` (MLflow-tracked in CI) | Parity & loss improved | **Passed** |
 
 ## Implementation Manifest & Environment Limitations
 

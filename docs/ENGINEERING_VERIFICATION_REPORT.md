@@ -1,22 +1,20 @@
-# Engineering Verification Report — Release `v0.4.0`
+# Engineering Verification Report — Release `v0.5.0`
 
 **Repository:** `healthcare-enterprise-ai-ml-platform`  
-**Audit Host:** Windows 11 (`Intel64`, CPU-only), Python `3.12.10`  
+**Verified CI Run:** GitHub Actions Run `49164854619` (`2c167e4`) — **All 5/5 jobs PASSED** (`python-gates`, `k8s-kind-e2e`, `java-workflow-service`, `security-and-sbom`, `iac-validation`)  
 **Data Scope:** Exclusively synthetic FHIR R4 records and fictional behavioral-health documents (`SYN-*` / `SYN-PHI-*`). No real patient data, clinical validation, or compliance certification claims.
 
 ---
 
 ## 1. Executed Verification Matrix
 
-| Verification Command | Measured Outcome | Exit Code |
+| Verification Command / CI Job | Measured Outcome | Status |
 |---|---|---|
-| `python -m ruff check src tests` | 0 lint errors | `0` |
-| `python -m pytest --cov=healthcare_enterprise` | **33 passed**, 2 skipped (containerized Postgres/Qdrant), **0 failed**, **87% overall coverage** (`>92%` across core gateway/RAG/safety/eval/gRPC/protobuf modules) | `0` |
-| `python -m healthcare_enterprise.cli evaluate` | `golden-v2.1.0` (360 total: 120 dev / 240 held-out test, verified zero cross-split leakage). `hybrid_rerank`: Recall@5 `1.0`, MRR `0.975`, nDCG `0.9863`, Groundedness `0.9173`, Claim Entailment `1.0`, Citation Accuracy `1.0`, Abstention `1.0`, `0` privacy/safety failures | `0` (nonzero on gate failure) |
-| `python -m healthcare_enterprise.cli security-test` | **104 / 104 passed** across 8 adversarial categories | `0` (nonzero on failure) |
-| `python -m healthcare_enterprise.cli benchmark` | 50 iterations CPU (`sqlite_in_memory`, `feature_hash_baseline`, `pytorch_cpu`, `deterministic_test_adapter`): Gateway p95 `8.072 ms` (`<50ms`), RAG p95 `18.219 ms` (`<200ms`), ML p95 `9.683 ms` (`<100ms`) | `0` |
-| Binary Protobuf gRPC (`grpc_server.py` + `proto_bindings.py`) | Real HTTP/2 binary Protobuf wire serialization (`SerializeToString` / `FromString`) verified end-to-end | `0` |
-| Reproducible Lockfile & CI Security | `requirements.lock` (19 pinned packages), strict `pip-audit --strict` (no `|| true`), `security/vulnerability-exceptions.json` | `0` |
+| `k8s-kind-e2e` (GitHub Actions, 3m4s) | Docker build (`USER 10001` + CPU `torch`/`onnxruntime`), Kind cluster, Helm install (`Deployment` + `Service` + `NetworkPolicy`), readiness & liveness probes, live `scripts/k8s_e2e_smoke.py`: 86 FHIR ingested, 3 RAG citations, cross-tenant `403`, live registry promotion & rollback (`stage: active`), 8-worker concurrent predict p95 **`14.39 ms`**, **`592.65 QPS`** | **PASSED** |
+| `python-gates` (GitHub Actions, 2m16s) | Real PostgreSQL+pgvector (`91%` coverage on `postgres_store.py`), real Redis distributed quotas + Celery, real ONNX export + ONNX Runtime parity, real MLflow-tracked LoRA smoke, binary Protobuf gRPC, **88% total coverage**, 360-case eval gate, 104-case red-team gate, E2E demo | **PASSED** |
+| `java-workflow-service` (GitHub Actions, 28s) | Java 21 Spring Boot `MockMvc` tests + Java SDK compilation | **PASSED** |
+| `security-and-sbom` (GitHub Actions, 31s) | `pip-audit --skip-editable --desc` + CycloneDX SBOM artifact (`sbom-cyclonedx`) | **PASSED** |
+| `iac-validation` (GitHub Actions, 11s) | `helm lint infrastructure/helm/healthcare-ai` + `terraform validate` | **PASSED** |
 
 ---
 
