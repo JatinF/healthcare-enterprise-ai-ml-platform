@@ -6,7 +6,52 @@ A production-oriented reference implementation of a centralized, multi-tenant he
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md), [docs/adr/001-005-core-adrs.md](docs/adr/001-005-core-adrs.md), [SECURITY.md](SECURITY.md), and [compliance/control-mapping-and-risk-register.md](compliance/control-mapping-and-risk-register.md).
+```mermaid
+flowchart TD
+    subgraph CLIENTS["Clients and Developer Platform"]
+        SDK["Python SDK / CLI"]
+        JAVA["Java 21 Spring Boot Workflow Service"]
+    end
+
+    subgraph CONTROL["AI Gateway and Policy Control Plane"]
+        GW["FastAPI REST / gRPC Gateway"]
+        AUTH["OIDC Claims, RBAC, Quotas and OPA"]
+        PRIV["PHI/PII Redaction and External Provider Block"]
+    end
+
+    subgraph ENGINE["Retrieval, Inference and Clinical Safety"]
+        RAG["Hybrid RAG - Dense + BM25 + RRF + Rerank"]
+        RTR["Model Router and Failover"]
+        ML["Traditional ML - ONNX / PyTorch CPU"]
+        SAFE["Safety Guardrails, Citations and Abstention"]
+        REV["Human Review Queue - TTL Fail-Closed"]
+    end
+
+    subgraph DATA["Data, MLOps and Governance"]
+        FHIR["Synthetic FHIR R4 + Quarantine + Lineage"]
+        DB[("SQLite Core / PostgreSQL + pgvector")]
+        REG["Model Registry, Eval Gates, Red-Team and Rollback"]
+        OBS["Sanitized Audit, Traces, Prometheus and Grafana"]
+    end
+
+    SDK --> GW
+    JAVA --> GW
+    GW --> AUTH --> PRIV
+    PRIV --> RAG
+    PRIV --> RTR
+    PRIV --> ML
+    FHIR --> DB
+    RAG --> DB
+    RAG --> SAFE
+    RTR --> SAFE
+    SAFE -->|"Approved + Cited"| GW
+    SAFE -->|"Abstained"| REV
+    REG --> RTR
+    GW --> OBS
+    SAFE --> OBS
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) (including the full system + fail-closed safety sequence diagrams), [docs/adr/001-005-core-adrs.md](docs/adr/001-005-core-adrs.md), [SECURITY.md](SECURITY.md), and [compliance/control-mapping-and-risk-register.md](compliance/control-mapping-and-risk-register.md).
 
 - **AI Gateway (`src/healthcare_enterprise/gateway.py`):** FastAPI REST gateway implementing all `/v1/*` contracts, SSE streaming, Bearer/JWT auth, claim-derived tenancy, per-tenant quotas, `Idempotency-Key`, structured non-leaking errors, and protected Prometheus `/metrics`.
 - **FHIR R4 Ingestion & Lineage (`synthetic_data.py`, `ingestion.py`):** Seeded generator for all 12 FHIR R4 resource types, schema validation, consent enforcement, SHA-256 deduplication, quarantine/replay, soft deletion, and dataset lineage.
