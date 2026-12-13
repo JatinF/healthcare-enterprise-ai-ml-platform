@@ -23,6 +23,11 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           ports:
             - containerPort: {{ .Values.service.port }}
+          env:
+            - name: PLATFORM_DATABASE_URL
+              value: "sqlite:///:memory:"
+            - name: PLATFORM_ENV
+              value: "local"
           livenessProbe:
             httpGet:
               path: /health/live

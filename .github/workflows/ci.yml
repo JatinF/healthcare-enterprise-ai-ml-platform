@@ -85,3 +85,29 @@ jobs:
         run: |
           terraform -chdir=infrastructure/terraform/aws-eks init -backend=false
           terraform -chdir=infrastructure/terraform/aws-eks validate
+
+  k8s-kind-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build gateway container image
+        run: docker build -f infrastructure/docker/Dockerfile.gateway -t healthcare-enterprise-ai-gateway:0.2.0 .
+      - name: Create Kind Kubernetes cluster
+        uses: helm/kind-action@v1.10.0
+      - name: Load image into Kind and deploy Helm chart
+        run: |
+          kind load docker-image healthcare-enterprise-ai-gateway:0.2.0 --name chart-testing
+          helm upgrade --install healthcare-ai infrastructure/helm/healthcare-ai \
+            --namespace healthcare-ai --create-namespace \
+            --set replicaCount=1 \
+            --wait --timeout 180s
+          kubectl -n healthcare-ai rollout status deployment/healthcare-ai-gateway --timeout=120s
+          kubectl -n healthcare-ai get pods,svc,networkpolicy
+      - name: Verify live /health/live and /health/ready inside Kubernetes
+        run: |
+          kubectl -n healthcare-ai port-forward svc/healthcare-ai-gateway 18000:8000 &
+          PF_PID=$!
+          sleep 3
+          curl -fsS http://127.0.0.1:18000/health/live
+          curl -fsS http://127.0.0.1:18000/health/ready
+          kill $PF_PID || true
