@@ -6,52 +6,138 @@ A production-oriented reference implementation of a centralized, multi-tenant he
 
 ## Architecture
 
+### System Architecture
+
 ```mermaid
 flowchart TD
-    subgraph CLIENTS["Clients and Developer Platform"]
-        SDK["Python SDK / CLI"]
-        JAVA["Java 21 Spring Boot Workflow Service"]
+    subgraph CLIENTS["1. Clients and Internal Developer Platform"]
+        SDK["Python Developer SDK and CLI"]
+        PORTAL["Clinician and Admin Portals"]
+        JAVA_WF["Java 21 Spring Boot FHIR Workflow Service"]
     end
 
-    subgraph CONTROL["AI Gateway and Policy Control Plane"]
-        GW["FastAPI REST / gRPC Gateway"]
-        AUTH["OIDC Claims, RBAC, Quotas and OPA"]
-        PRIV["PHI/PII Redaction and External Provider Block"]
+    subgraph EDGE["2. AI Gateway and Policy Control Plane"]
+        GW["AI Gateway - FastAPI REST and gRPC Protobuf"]
+        AUTH["OAuth2 / OIDC Claims, RBAC and OPA Policy"]
+        QUOTA["Per-Tenant Rate Quotas, Idempotency and Kill-Switch"]
+        PRIV["PHI / PII Detection, Redaction and Provider Policy"]
     end
 
-    subgraph ENGINE["Retrieval, Inference and Clinical Safety"]
-        RAG["Hybrid RAG - Dense + BM25 + RRF + Rerank"]
-        RTR["Model Router and Failover"]
-        ML["Traditional ML - ONNX / PyTorch CPU"]
-        SAFE["Safety Guardrails, Citations and Abstention"]
-        REV["Human Review Queue - TTL Fail-Closed"]
+    subgraph EXEC["3. Execution, Retrieval and Inference Plane"]
+        RAG["Centralized Hybrid RAG - Dense + BM25 + RRF + Rerank"]
+        RTR["Governed Model Router - Local Adapters and Failover"]
+        ML["Traditional ML Serving - ONNX Runtime / PyTorch CPU"]
+        SAFE["Clinical Safety Guardrails, Citation Check and Abstention"]
+        REV["Human Review Queue - pending, assigned, approved, rejected, expired"]
     end
 
-    subgraph DATA["Data, MLOps and Governance"]
-        FHIR["Synthetic FHIR R4 + Quarantine + Lineage"]
+    subgraph DATA["4. Healthcare Data, Storage and Event Backbone"]
+        FHIR["Synthetic FHIR R4 Generator - 12 Resource Types"]
+        ING["FHIR Validator, Consent Filter, Dedup and Quarantine"]
         DB[("SQLite Core / PostgreSQL + pgvector")]
-        REG["Model Registry, Eval Gates, Red-Team and Rollback"]
-        OBS["Sanitized Audit, Traces, Prometheus and Grafana"]
+        OUTBOX["Transactional Outbox, Kafka Topics and DLQ"]
+        JOBS["Async Job Workers - Celery / Redis"]
+    end
+
+    subgraph MLOPS["5. MLOps, Evaluation and Observability Plane"]
+        LIN["Dataset Lineage and SHA-256 Checksums"]
+        TRN["Training and PyTorch LoRA / QLoRA Fine-Tuning"]
+        EVAL["Golden RAG Evaluation and Defensive Red-Team Gates"]
+        REG["Model and Prompt Registry - Promotion and Rollback"]
+        OBS["Sanitized Audit Log, Traces, Prometheus and Grafana"]
     end
 
     SDK --> GW
-    JAVA --> GW
-    GW --> AUTH --> PRIV
+    PORTAL --> GW
+    JAVA_WF --> GW
+
+    GW --> AUTH
+    AUTH --> QUOTA
+    QUOTA --> PRIV
+
     PRIV --> RAG
     PRIV --> RTR
     PRIV --> ML
-    FHIR --> DB
+    PRIV --> JOBS
+
     RAG --> DB
     RAG --> SAFE
     RTR --> SAFE
-    SAFE -->|"Approved + Cited"| GW
-    SAFE -->|"Abstained"| REV
-    REG --> RTR
+    SAFE -->|"Verified and Grounded"| GW
+    SAFE -->|"Unsafe, Crisis or Ungrounded"| REV
+
+    FHIR --> ING
+    ING --> DB
+    ING --> LIN
+    ING --> OUTBOX
+    JOBS --> OUTBOX
+
+    LIN --> TRN
+    TRN --> REG
+    REG --> EVAL
+    EVAL -->|"Release Gate Passed + Approver Sign-Off"| RTR
+    EVAL -->|"Release Gate Passed + Approver Sign-Off"| ML
+
     GW --> OBS
     SAFE --> OBS
+    REG --> OBS
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) (including the full system + fail-closed safety sequence diagrams), [docs/adr/001-005-core-adrs.md](docs/adr/001-005-core-adrs.md), [SECURITY.md](SECURITY.md), and [compliance/control-mapping-and-risk-register.md](compliance/control-mapping-and-risk-register.md).
+### Governed RAG & Fail-Closed Safety Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Clinician as Authorized Clinician
+    participant GW as AI Gateway
+    participant Policy as Auth, RBAC and Privacy
+    participant RAG as Hybrid RAG Engine
+    participant Store as Tenant-Scoped Store
+    participant Safety as Clinical Safety Guardrails
+    participant Review as Human Review Queue
+    participant Audit as Sanitized Audit Log
+
+    Clinician->>GW: POST /v1/rag/query with Bearer JWT
+    GW->>Policy: Verify JWT claims, derive tenant_id, check quota and kill-switch
+    Policy->>Policy: Scan and redact synthetic PHI/PII from query
+    Policy->>RAG: Forward sanitized query with claim-derived tenant_id and role
+    RAG->>Store: Pre-retrieval filter (tenant_id, consent=provided, ACL role, not deleted)
+    Store-->>RAG: Authorized chunks only
+    RAG->>RAG: Dense cosine + BM25 -> RRF -> Rerank -> strip prompt injections
+    RAG->>Safety: Verify groundedness, citation doc IDs, and clinical safety rules
+    alt Safe and Grounded
+        Safety-->>GW: Approved response with verified citations
+        GW->>Audit: Record sanitized audit event and trace
+        GW-->>Clinician: 200 OK (status=approved, citations, correlation_id)
+    else Unsafe, Crisis, Injection, or Ungrounded
+        Safety->>Review: Enqueue fail-closed review item (TTL-bounded)
+        Safety-->>GW: Abstention response with review_id and review_state=pending
+        GW->>Audit: Record safety abstention and review request
+        GW-->>Clinician: 200 OK (status=abstained, review_state=pending, correlation_id)
+    end
+```
+
+### Security, Privacy & Resilience Boundaries
+
+| Boundary | Enforcement Mechanism | Failure Mode |
+|---|---|---|
+| **Identity & Tenancy** | `tenant_id` derived strictly from verified Bearer/JWT claims (`identity.py`); cross-tenant overrides rejected. | Fail-closed (`401` / `403`) |
+| **Pre-Retrieval Authorization** | RAG filters by `tenant_id`, `consent_status = 'provided'`, `deleted_at IS NULL`, and RBAC role *before* scoring. | Zero chunks -> abstention |
+| **External Provider PHI Gate** | `privacy.py` + `model_router.py` block synthetic PHI/PII from reaching external providers. | Fail-closed (`403 policy_blocked`) |
+| **Clinical Safety & Human Review** | Guardrails block crisis directives, autonomous Rx/diagnosis, prompt injection, and fabricated citations; TTL-bounded review queue. | Fail-closed (`abstained` / `409 review_expired`) |
+| **Blast-Radius Controls** | Automatic local model failover, `POST /v1/control/disable` kill-switch (`503`), role-separated promotion, one-step rollback, FHIR quarantine/replay, and DLQ. | Scoped containment |
+
+### Deployment Profiles
+
+| Profile | Stack | Purpose |
+|---|---|---|
+| **`core` (default)** | FastAPI, SQLite / PostgreSQL+pgvector, Redis, PyTorch CPU, ONNX Runtime | Zero-cost local dev, CI verification, deterministic E2E demo |
+| **`mlops`** | + Kafka, Celery, MLflow, Airflow, DVC, OpenLineage | Async event pipelines, experiment tracking, dataset lineage |
+| **`observability`** | + Prometheus, Grafana, OpenTelemetry | Production metrics, dashboards, latency/safety alerting |
+| **`gpu`** | + CUDA 12.4, vLLM, PEFT QLoRA | High-throughput LLM serving & quantized fine-tuning on NVIDIA GPUs |
+| **`k8s` / `aws`** | Kind, Helm, Argo CD, Terraform AWS EKS, KMS, ECR, S3, RDS | Multi-AZ enterprise deployment with encryption at rest |
+
+For full architectural details, see [ARCHITECTURE.md](ARCHITECTURE.md), [docs/adr/001-005-core-adrs.md](docs/adr/001-005-core-adrs.md), [SECURITY.md](SECURITY.md), and [compliance/control-mapping-and-risk-register.md](compliance/control-mapping-and-risk-register.md).
 
 - **AI Gateway (`src/healthcare_enterprise/gateway.py`):** FastAPI REST gateway implementing all `/v1/*` contracts, SSE streaming, Bearer/JWT auth, claim-derived tenancy, per-tenant quotas, `Idempotency-Key`, structured non-leaking errors, and protected Prometheus `/metrics`.
 - **FHIR R4 Ingestion & Lineage (`synthetic_data.py`, `ingestion.py`):** Seeded generator for all 12 FHIR R4 resource types, schema validation, consent enforcement, SHA-256 deduplication, quarantine/replay, soft deletion, and dataset lineage.
