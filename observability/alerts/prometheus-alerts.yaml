@@ -1,0 +1,18 @@
+groups:
+  - name: healthcare-ai-platform-alerts
+    rules:
+      - alert: HighGatewayLatencyP95
+        expr: histogram_quantile(0.95, rate(healthcare_ai_request_latency_ms_bucket[5m])) > 200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Healthcare AI Gateway p95 latency exceeded 200ms"
+
+      - alert: CriticalSafetyAbstentionSpike
+        expr: increase(healthcare_ai_safety_abstentions_total{risk_level="critical"}[5m]) > 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spike in critical clinical safety abstentions routed to human review"

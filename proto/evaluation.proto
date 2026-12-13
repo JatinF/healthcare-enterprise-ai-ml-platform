@@ -1,0 +1,24 @@
+syntax = "proto3";
+package healthcare.ai.evaluation.v1;
+
+option java_package = "org.healthcare.ai.evaluation.v1";
+option java_multiple_files = true;
+
+service EvaluationService {
+  rpc RunEvaluation (EvalRequest) returns (EvalResponse);
+}
+
+message EvalRequest {
+  string dataset_version = 1;
+  string candidate_model = 2;
+  string retrieval_mode = 3;
+}
+
+message EvalResponse {
+  string run_id = 1;
+  double recall_at_k = 2;
+  double citation_accuracy = 3;
+  double groundedness = 4;
+  int32 privacy_failures = 5;
+  bool gate_passed = 6;
+}

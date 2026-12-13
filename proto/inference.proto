@@ -1,0 +1,41 @@
+syntax = "proto3";
+package healthcare.ai.inference.v1;
+
+option java_package = "org.healthcare.ai.inference.v1";
+option java_multiple_files = true;
+
+service InferenceService {
+  rpc Predict (PredictRequest) returns (PredictResponse);
+  rpc ChatCompletion (ChatRequest) returns (ChatResponse);
+}
+
+message PredictRequest {
+  string model_id = 1;
+  repeated double features = 2;
+  string correlation_id = 3;
+}
+
+message PredictResponse {
+  string status = 1;
+  double high_demand_probability = 2;
+  string predicted_label = 3;
+  string model_version = 4;
+  string policy_version = 5;
+  string correlation_id = 6;
+}
+
+message ChatRequest {
+  string model_id = 1;
+  string prompt = 2;
+  int32 max_tokens = 3;
+  string correlation_id = 4;
+}
+
+message ChatResponse {
+  string status = 1;
+  string content = 2;
+  string model_version = 3;
+  string policy_version = 4;
+  string review_state = 5;
+  string correlation_id = 6;
+}

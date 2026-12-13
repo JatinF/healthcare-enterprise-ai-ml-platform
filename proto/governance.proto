@@ -1,0 +1,37 @@
+syntax = "proto3";
+package healthcare.ai.governance.v1;
+
+option java_package = "org.healthcare.ai.governance.v1";
+option java_multiple_files = true;
+
+service GovernanceService {
+  rpc PromoteModel (PromoteRequest) returns (GovernanceResponse);
+  rpc RollbackModel (RollbackRequest) returns (GovernanceResponse);
+  rpc SetEmergencyDisable (EmergencyDisableRequest) returns (GovernanceResponse);
+}
+
+message PromoteRequest {
+  string model_id = 1;
+  string version = 2;
+  string target_stage = 3;
+}
+
+message RollbackRequest {
+  string model_id = 1;
+  string restore_version = 2;
+  string reason = 3;
+}
+
+message EmergencyDisableRequest {
+  string scope_type = 1;
+  string scope_id = 2;
+  bool disabled = 3;
+  string reason = 4;
+}
+
+message GovernanceResponse {
+  string status = 1;
+  string subject = 2;
+  string policy_version = 3;
+  string correlation_id = 4;
+}

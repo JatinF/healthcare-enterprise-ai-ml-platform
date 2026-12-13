@@ -1,0 +1,36 @@
+syntax = "proto3";
+package healthcare.ai.retrieval.v1;
+
+option java_package = "org.healthcare.ai.retrieval.v1";
+option java_multiple_files = true;
+
+service RetrievalService {
+  rpc Query (RagQueryRequest) returns (RagQueryResponse);
+}
+
+message RagQueryRequest {
+  string query = 1;
+  int32 top_k = 2;
+  string mode = 3;
+  double min_groundedness = 4;
+  string correlation_id = 5;
+}
+
+message Citation {
+  string citation_id = 1;
+  string doc_id = 2;
+  string doc_version = 3;
+  string chunk_id = 4;
+  double score = 5;
+}
+
+message RagQueryResponse {
+  string status = 1;
+  string answer = 2;
+  repeated Citation citations = 3;
+  double groundedness_score = 4;
+  string policy_version = 5;
+  string model_version = 6;
+  string review_state = 7;
+  string correlation_id = 8;
+}

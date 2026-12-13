@@ -1,0 +1,40 @@
+syntax = "proto3";
+package healthcare.ai.healthcare.v1;
+
+option java_package = "org.healthcare.ai.healthcare.v1";
+option java_multiple_files = true;
+
+service HealthcareWorkflowService {
+  rpc IngestFhirBundle (FhirIngestRequest) returns (FhirIngestResponse);
+  rpc DecideReview (ReviewDecisionRequest) returns (ReviewDecisionResponse);
+}
+
+message FhirIngestRequest {
+  string bundle_id = 1;
+  string bundle_json = 2;
+  string correlation_id = 3;
+}
+
+message FhirIngestResponse {
+  string status = 1;
+  int32 accepted = 2;
+  int32 duplicates = 3;
+  int32 quarantined = 4;
+  int32 consent_blocked = 5;
+  string dataset_version = 6;
+  string correlation_id = 7;
+}
+
+message ReviewDecisionRequest {
+  string review_id = 1;
+  string decision = 2;
+  string notes = 3;
+  string correlation_id = 4;
+}
+
+message ReviewDecisionResponse {
+  string review_id = 1;
+  string status = 2;
+  string policy_version = 3;
+  string correlation_id = 4;
+}

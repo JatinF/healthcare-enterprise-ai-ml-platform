@@ -1,0 +1,6 @@
+apiVersion: v2
+name: healthcare-ai
+description: Helm chart for the Healthcare Enterprise AI/ML Platform Gateway
+type: application
+version: 0.2.0
+appVersion: "0.2.0"

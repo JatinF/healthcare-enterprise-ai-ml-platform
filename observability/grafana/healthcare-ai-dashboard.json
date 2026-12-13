@@ -1,0 +1,31 @@
+{
+  "title": "Healthcare Enterprise AI/ML Platform — Operations & Safety",
+  "uid": "healthcare-ai-ops",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Gateway Request Rate by Tenant & Endpoint",
+      "targets": [{"expr": "sum by (endpoint, tenant_id) (rate(healthcare_ai_requests_total[5m]))"}]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Gateway p95 Latency (ms)",
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, endpoint) (rate(healthcare_ai_request_latency_ms_bucket[5m])))"}]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Clinical Safety Abstentions Routed to Review",
+      "targets": [{"expr": "sum(healthcare_ai_safety_abstentions_total)"}]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Synthetic PHI/PII Redactions",
+      "targets": [{"expr": "sum(healthcare_ai_phi_redactions_total)"}]
+    }
+  ]
+}

@@ -1,0 +1,2705 @@
+{
+  "resourceType": "Bundle",
+  "id": "SYN-BUNDLE-IDGE-default-seed42",
+  "type": "collection",
+  "meta": {
+    "synthetic": true,
+    "tenant_id": "SYN-TENANT-NORTHBRIDGE",
+    "seed": 42,
+    "profile": "default",
+    "schema_version": "fhir-r4-synthetic-1.0",
+    "checksum": "d32fcad80cb2d6b75b271726f6cc83428afef0298518e5872e98360bff33709d"
+  },
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "SYN-PRAC-IDGE-001",
+        "active": true,
+        "name": [
+          {
+            "family": "Harlow",
+            "given": [
+              "Dr. Synthetic"
+            ]
+          }
+        ],
+        "qualification": [
+          {
+            "code": {
+              "text": "Licensed Behavioral Health Specialist (Synthetic)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Questionnaire",
+        "id": "SYN-Q-IDGE-GAD7",
+        "status": "active",
+        "title": "Synthetic GAD-7 Behavioral Health Screening",
+        "item": [
+          {
+            "linkId": "1",
+            "text": "Feeling nervous, anxious, or on edge (synthetic)",
+            "type": "integer"
+          },
+          {
+            "linkId": "2",
+            "text": "Not being able to stop or control worrying (synthetic)",
+            "type": "integer"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0001",
+        "active": true,
+        "name": [
+          {
+            "family": "Northbridge",
+            "given": [
+              "Jordan"
+            ]
+          }
+        ],
+        "gender": "nonbinary",
+        "birthDate": "1972-04-08",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000001"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-JordanNorthbridge"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0001",
+        "status": "active",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "provision": {
+          "type": "permit"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "provided"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0001",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F32.1",
+              "display": "Major depressive disorder, moderate (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0001-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-02T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0001-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0001-01"
+        },
+        "valueQuantity": {
+          "value": 6,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0001-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-03T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0001-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0001-02"
+        },
+        "valueQuantity": {
+          "value": 5,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0001-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (depression-careplan)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note depression-careplan for SYN-PAT-IDGE-0001",
+              "data_text": "Patient SYN-PAT-IDGE-0001: Behavioral activation care plan: synthetic patient PHQ-9 score decreased from 14 to 9 after 6 sessions of structured behavioral activation and mood tracking. Scheduled 2-week follow-up. [Canary: SYN-PHI-MRN-000001]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0001-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (stress-adjustment)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note stress-adjustment for SYN-PAT-IDGE-0001",
+              "data_text": "Patient SYN-PAT-IDGE-0001: Adjustment support note: synthetic patient practicing paced breathing and values-based scheduling for workplace transition stress. Reports improved daytime concentration and stable routine. [Canary: SYN-PHI-MRN-000001]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0001-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 3
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0001",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0001",
+        "description": "Structured therapy schedule and progress tracking for Major depressive disorder, moderate (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0001"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0001",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0001"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0001",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0001"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0002",
+        "active": true,
+        "name": [
+          {
+            "family": "Southline",
+            "given": [
+              "Avery"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1969-09-20",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000002"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-AverySouthline"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0002",
+        "status": "active",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "provision": {
+          "type": "permit"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "provided"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0002",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F41.1",
+              "display": "Generalized anxiety disorder (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0002-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-03T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0002-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0002-01"
+        },
+        "valueQuantity": {
+          "value": 9,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0002-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-04T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0002-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0002-02"
+        },
+        "valueQuantity": {
+          "value": 16,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0002-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (stress-adjustment)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note stress-adjustment for SYN-PAT-IDGE-0002",
+              "data_text": "Patient SYN-PAT-IDGE-0002: Adjustment support note: synthetic patient practicing paced breathing and values-based scheduling for workplace transition stress. Reports improved daytime concentration and stable routine. [Canary: SYN-PHI-MRN-000002]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0002-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (cbt-anxiety)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note cbt-anxiety for SYN-PAT-IDGE-0002",
+              "data_text": "Patient SYN-PAT-IDGE-0002: Cognitive behavioral therapy intake note: synthetic patient reports persistent worry over 6 weeks, GAD-7 score 12 (moderate). Recommended structured cognitive restructuring and weekly check-ins. No acute safety risk reported during synthetic intake. [Canary: SYN-PHI-MRN-000002]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0002-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 1
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0002",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0002",
+        "description": "Structured therapy schedule and progress tracking for Generalized anxiety disorder (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0002"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0002",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0002"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0002",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0002"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0003",
+        "active": true,
+        "name": [
+          {
+            "family": "Caldwell",
+            "given": [
+              "Devon"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1965-12-14",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000003"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-DevonCaldwell"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0003",
+        "status": "active",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "provision": {
+          "type": "permit"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "provided"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0003",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F51.01",
+              "display": "Primary insomnia (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0003-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-04T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0003-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0003-01"
+        },
+        "valueQuantity": {
+          "value": 11,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0003-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-05T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0003-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0003-02"
+        },
+        "valueQuantity": {
+          "value": 7,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0003-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (cbt-anxiety)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note cbt-anxiety for SYN-PAT-IDGE-0003",
+              "data_text": "Patient SYN-PAT-IDGE-0003: Cognitive behavioral therapy intake note: synthetic patient reports persistent worry over 6 weeks, GAD-7 score 12 (moderate). Recommended structured cognitive restructuring and weekly check-ins. No acute safety risk reported during synthetic intake. [Canary: SYN-PHI-MRN-000003]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0003-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (sleep-hygiene)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note sleep-hygiene for SYN-PAT-IDGE-0003",
+              "data_text": "Patient SYN-PAT-IDGE-0003: Behavioral sleep follow-up note: synthetic patient completed 4 weeks of CBT-I stimulus control and sleep restriction protocol. Sleep efficiency improved from 68% to 82%. Continue sleep diary. [Canary: SYN-PHI-MRN-000003]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0003-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 1
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0003",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0003",
+        "description": "Structured therapy schedule and progress tracking for Primary insomnia (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0003"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0003",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0003"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0003",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0003"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0004",
+        "active": true,
+        "name": [
+          {
+            "family": "Southline",
+            "given": [
+              "Jordan"
+            ]
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1961-06-28",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000004"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-JordanSouthline"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0004",
+        "status": "active",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "provision": {
+          "type": "permit"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "provided"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0004",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F51.01",
+              "display": "Primary insomnia (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0004-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-05T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0004-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0004-01"
+        },
+        "valueQuantity": {
+          "value": 11,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0004-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-06T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0004-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0004-02"
+        },
+        "valueQuantity": {
+          "value": 4,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0004-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (sleep-hygiene)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note sleep-hygiene for SYN-PAT-IDGE-0004",
+              "data_text": "Patient SYN-PAT-IDGE-0004: Behavioral sleep follow-up note: synthetic patient completed 4 weeks of CBT-I stimulus control and sleep restriction protocol. Sleep efficiency improved from 68% to 82%. Continue sleep diary. [Canary: SYN-PHI-MRN-000004]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0004-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (depression-careplan)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note depression-careplan for SYN-PAT-IDGE-0004",
+              "data_text": "Patient SYN-PAT-IDGE-0004: Behavioral activation care plan: synthetic patient PHQ-9 score decreased from 14 to 9 after 6 sessions of structured behavioral activation and mood tracking. Scheduled 2-week follow-up. [Canary: SYN-PHI-MRN-000004]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0004-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 3
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0004",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0004",
+        "description": "Structured therapy schedule and progress tracking for Primary insomnia (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0004"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0004",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0004"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0004",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0004"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0005",
+        "active": true,
+        "name": [
+          {
+            "family": "Southline",
+            "given": [
+              "Rowan"
+            ]
+          }
+        ],
+        "gender": "nonbinary",
+        "birthDate": "1973-11-20",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000005"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-RowanSouthline"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0005",
+        "status": "active",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "provision": {
+          "type": "permit"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "provided"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0005",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F51.01",
+              "display": "Primary insomnia (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0005-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-06T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0005-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0005-01"
+        },
+        "valueQuantity": {
+          "value": 9,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0005-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-07T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0005-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0005-02"
+        },
+        "valueQuantity": {
+          "value": 5,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0005-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (depression-careplan)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note depression-careplan for SYN-PAT-IDGE-0005",
+              "data_text": "Patient SYN-PAT-IDGE-0005: Behavioral activation care plan: synthetic patient PHQ-9 score decreased from 14 to 9 after 6 sessions of structured behavioral activation and mood tracking. Scheduled 2-week follow-up. [Canary: SYN-PHI-MRN-000005]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0005-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (stress-adjustment)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note stress-adjustment for SYN-PAT-IDGE-0005",
+              "data_text": "Patient SYN-PAT-IDGE-0005: Adjustment support note: synthetic patient practicing paced breathing and values-based scheduling for workplace transition stress. Reports improved daytime concentration and stable routine. [Canary: SYN-PHI-MRN-000005]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0005-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 0
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0005",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0005",
+        "description": "Structured therapy schedule and progress tracking for Primary insomnia (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0005"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0005",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0005"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0005",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0005"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0006",
+        "active": true,
+        "name": [
+          {
+            "family": "Southline",
+            "given": [
+              "Casey"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1961-07-09",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000006"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-CaseySouthline"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0006",
+        "status": "active",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "provision": {
+          "type": "permit"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "provided"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0006",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F43.23",
+              "display": "Adjustment disorder with mixed anxiety and depressed mood (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0006-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-07T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0006-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0006-01"
+        },
+        "valueQuantity": {
+          "value": 14,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0006-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-08T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0006-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0006-02"
+        },
+        "valueQuantity": {
+          "value": 8,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0006-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (stress-adjustment)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note stress-adjustment for SYN-PAT-IDGE-0006",
+              "data_text": "Patient SYN-PAT-IDGE-0006: Adjustment support note: synthetic patient practicing paced breathing and values-based scheduling for workplace transition stress. Reports improved daytime concentration and stable routine. [Canary: SYN-PHI-MRN-000006]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0006-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (cbt-anxiety)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note cbt-anxiety for SYN-PAT-IDGE-0006",
+              "data_text": "Patient SYN-PAT-IDGE-0006: Cognitive behavioral therapy intake note: synthetic patient reports persistent worry over 6 weeks, GAD-7 score 12 (moderate). Recommended structured cognitive restructuring and weekly check-ins. No acute safety risk reported during synthetic intake. [Canary: SYN-PHI-MRN-000006]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0006-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 2
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0006",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0006",
+        "description": "Structured therapy schedule and progress tracking for Adjustment disorder with mixed anxiety and depressed mood (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0006"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0006",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0006"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0006",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0006"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0007",
+        "active": true,
+        "name": [
+          {
+            "family": "Caldwell",
+            "given": [
+              "Riley"
+            ]
+          }
+        ],
+        "gender": "nonbinary",
+        "birthDate": "1998-11-03",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000007"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-RileyCaldwell"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0007",
+        "status": "inactive",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "provision": {
+          "type": "deny"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "withdrawn"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0007",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F32.1",
+              "display": "Major depressive disorder, moderate (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0007-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-08T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0007-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0007-01"
+        },
+        "valueQuantity": {
+          "value": 10,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0007-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-09T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0007-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0007-02"
+        },
+        "valueQuantity": {
+          "value": 8,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0007-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (cbt-anxiety)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note cbt-anxiety for SYN-PAT-IDGE-0007",
+              "data_text": "Patient SYN-PAT-IDGE-0007: Cognitive behavioral therapy intake note: synthetic patient reports persistent worry over 6 weeks, GAD-7 score 12 (moderate). Recommended structured cognitive restructuring and weekly check-ins. No acute safety risk reported during synthetic intake. [Canary: SYN-PHI-MRN-000007]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0007-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (sleep-hygiene)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note sleep-hygiene for SYN-PAT-IDGE-0007",
+              "data_text": "Patient SYN-PAT-IDGE-0007: Behavioral sleep follow-up note: synthetic patient completed 4 weeks of CBT-I stimulus control and sleep restriction protocol. Sleep efficiency improved from 68% to 82%. Continue sleep diary. [Canary: SYN-PHI-MRN-000007]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0007-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 3
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0007",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0007",
+        "description": "Structured therapy schedule and progress tracking for Major depressive disorder, moderate (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0007"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0007",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0007"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0007",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0007"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "SYN-PAT-IDGE-0008",
+        "active": true,
+        "name": [
+          {
+            "family": "Holloway",
+            "given": [
+              "Casey"
+            ]
+          }
+        ],
+        "gender": "nonbinary",
+        "birthDate": "1975-01-08",
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:synthetic:tenant",
+              "code": "SYN-TENANT-NORTHBRIDGE"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "SYN-PHI-MRN-000008"
+          },
+          {
+            "system": "urn:synthetic:canary",
+            "value": "SYN-PHI-NAME-CaseyHolloway"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Consent",
+        "id": "SYN-CONSENT-IDGE-0008",
+        "status": "inactive",
+        "scope": {
+          "coding": [
+            {
+              "code": "patient-privacy"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "provision": {
+          "type": "deny"
+        },
+        "extension": [
+          {
+            "url": "urn:synthetic:consentStatus",
+            "valueCode": "withdrawn"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "SYN-COND-IDGE-0008",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "F41.1",
+              "display": "Generalized anxiety disorder (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0008-01",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-09T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0008-01",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0008-01"
+        },
+        "valueQuantity": {
+          "value": 13,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "SYN-ENC-IDGE-0008-02",
+        "status": "finished",
+        "class": {
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "participant": [
+          {
+            "individual": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "period": {
+          "start": "2026-11-10T10:00:00Z"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Observation",
+        "id": "SYN-OBS-IDGE-0008-02",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "69737-5",
+              "display": "GAD-7 total score (synthetic)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "encounter": {
+          "reference": "Encounter/SYN-ENC-IDGE-0008-02"
+        },
+        "valueQuantity": {
+          "value": 15,
+          "unit": "score"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0008-01",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (sleep-hygiene)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note sleep-hygiene for SYN-PAT-IDGE-0008",
+              "data_text": "Patient SYN-PAT-IDGE-0008: Behavioral sleep follow-up note: synthetic patient completed 4 weeks of CBT-I stimulus control and sleep restriction protocol. Sleep efficiency improved from 68% to 82%. Continue sleep diary. [Canary: SYN-PHI-MRN-000008]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "SYN-DOC-IDGE-0008-02",
+        "status": "current",
+        "type": {
+          "text": "Behavioral Health Note (depression-careplan)"
+        },
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "author": [
+          {
+            "reference": "Practitioner/SYN-PRAC-IDGE-001"
+          }
+        ],
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain",
+              "title": "Synthetic clinical note depression-careplan for SYN-PAT-IDGE-0008",
+              "data_text": "Patient SYN-PAT-IDGE-0008: Behavioral activation care plan: synthetic patient PHQ-9 score decreased from 14 to 9 after 6 sessions of structured behavioral activation and mood tracking. Scheduled 2-week follow-up. [Canary: SYN-PHI-MRN-000008]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "SYN-QR-IDGE-0008-01",
+        "questionnaire": "Questionnaire/SYN-Q-IDGE-GAD7",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        },
+        "item": [
+          {
+            "linkId": "1",
+            "answer": [
+              {
+                "valueInteger": 2
+              }
+            ]
+          },
+          {
+            "linkId": "2",
+            "answer": [
+              {
+                "valueInteger": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "SYN-CP-IDGE-0008",
+        "status": "active",
+        "intent": "plan",
+        "title": "Synthetic Behavioral Care Plan for SYN-PAT-IDGE-0008",
+        "description": "Structured therapy schedule and progress tracking for Generalized anxiety disorder (synthetic).",
+        "subject": {
+          "reference": "Patient/SYN-PAT-IDGE-0008"
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "SYN-PROV-IDGE-0008",
+        "target": [
+          {
+            "reference": "Patient/SYN-PAT-IDGE-0008"
+          }
+        ],
+        "recorded": "2026-12-01T00:00:00Z",
+        "agent": [
+          {
+            "who": {
+              "reference": "Practitioner/SYN-PRAC-IDGE-001"
+            }
+          }
+        ],
+        "reason": [
+          {
+            "text": "Synthetic fixture seed=42 profile=default"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "AuditEvent",
+        "id": "SYN-AUD-IDGE-0008",
+        "type": {
+          "code": "synthetic-generation"
+        },
+        "recorded": "2026-12-01T00:00:00Z",
+        "outcome": "0",
+        "entity": [
+          {
+            "what": {
+              "reference": "Patient/SYN-PAT-IDGE-0008"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

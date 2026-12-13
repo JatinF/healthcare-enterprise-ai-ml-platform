@@ -1,0 +1,16 @@
+{
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "mode": "cpu"
+  },
+  "iterations": 50,
+  "gateway_overhead_p95_ms": 8.727,
+  "rag_retrieval_p95_ms": 14.176,
+  "traditional_ml_onnx_p95_ms": 19.132,
+  "targets_met": {
+    "gateway_lt_50ms": true,
+    "retrieval_lt_200ms": true,
+    "ml_inference_lt_100ms": true
+  }
+}
