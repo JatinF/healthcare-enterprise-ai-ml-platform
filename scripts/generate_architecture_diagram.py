@@ -70,7 +70,7 @@ def build_architecture_model() -> tuple[list[GroupBox], list[NodeBox], list[Conn
         GroupBox("L4", "LAYER 4 — HEALTHCARE DATA, STORAGE & EVENT INFRASTRUCTURE", 40, 734, 1890, 178, "teal", "solid"),
         GroupBox("L5", "LAYER 5 — MLOPS & LLMOPS LIFECYCLE", 40, 948, 1890, 192, "orange", "solid"),
         GroupBox("L6", "LAYER 6 — CLOUD & PLATFORM INFRASTRUCTURE (OPTIONAL PROFILES)", 40, 1174, 1890, 158, "green", "dashed", "Local CPU Core Verified | Optional GPU & AWS EKS Profiles"),
-        GroupBox("L7", "LAYER 7 — OBSERVABILITY & GOVERNANCE", 1968, 118, 432, 1214, "gray", "solid", "Cross-Cutting Controls"),
+        GroupBox("L7", "LAYER 7 — OBSERVABILITY & GOVERNANCE", 1968, 118, 432, 1214, "gray", "solid"),
     ]
 
     nodes: list[NodeBox] = []
@@ -276,7 +276,8 @@ def _esc(text: str) -> str:
 
 def render_svg(groups: list[GroupBox], nodes: list[NodeBox], connectors: list[Connector]) -> str:
     lines: list[str] = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS_W} {CANVAS_H}" width="{CANVAS_W}" height="{CANVAS_H}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS_W} {CANVAS_H}" width="{CANVAS_W}" height="{CANVAS_H}" role="img">',
+        "<title>Healthcare Enterprise AI/ML Platform system architecture</title>",
         "<defs>",
         '  <style>',
         '    .title { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 32px; font-weight: 700; fill: #0F172A; }',

@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1560" width="2440" height="1560">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2440 1560" width="2440" height="1560" role="img">
+<title>Healthcare Enterprise AI/ML Platform system architecture</title>
 <defs>
   <style>
     .title { font-family: "Segoe UI", Inter, -apple-system, sans-serif; font-size: 32px; font-weight: 700; fill: #0F172A; }
@@ -49,7 +50,6 @@
 <rect x="1968" y="118" width="432" height="1214" rx="12" fill="#F8FAFC" stroke="#475569" stroke-width="2"/>
 <rect x="1969" y="119" width="430" height="34" rx="11" fill="#E2E8F0"/>
 <text x="1986" y="141" class="gtitle" fill="#1E293B">LAYER 7 — OBSERVABILITY &amp; GOVERNANCE</text>
-<text x="2382" y="141" text-anchor="end" class="gsub">Cross-Cutting Controls</text>
 <rect x="64" y="166" width="352" height="78" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/>
 <rect x="64" y="166" width="6" height="78" rx="3" fill="#2563EB"/>
 <text x="243" y="199" text-anchor="middle" class="nlabel" fill="#1E3A8A">Clinical Knowledge Assistant</text>
