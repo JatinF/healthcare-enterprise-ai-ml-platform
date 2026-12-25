@@ -19,7 +19,7 @@ def emit_openlineage_event(
     output_dir: str | Path = "governance/lineage",
 ) -> dict[str, Any]:
     """Emit an OpenLineage v2 RunEvent JSON artifact for reproducible dataset/model provenance."""
-    event = {
+    event: dict[str, Any] = {
         "eventType": event_type,
         "eventTime": datetime.now(UTC).isoformat(),
         "run": {"runId": run_id or str(uuid.uuid4())},

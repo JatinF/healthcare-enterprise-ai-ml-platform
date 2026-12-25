@@ -194,7 +194,8 @@ class OIDCAuthenticator:
         )
         self._static_keys: dict[str, Any] = {}
         if self.config.oidc_static_jwks and isinstance(self.config.oidc_static_jwks, dict):
-            for jwk_entry in self.config.oidc_static_jwks.get("keys", []):  # type: ignore[union-attr]
+            entries: Any = self.config.oidc_static_jwks.get("keys", [])
+            for jwk_entry in entries:
                 kid = jwk_entry.get("kid")
                 if kid and jwk_entry.get("kty") == "RSA":
                     self._static_keys[kid] = RSAAlgorithm.from_jwk(jwk_entry)
